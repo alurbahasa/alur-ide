@@ -1,0 +1,61 @@
+# Uji modul tanpa jendela (M1, M2, M3).
+impor berkas
+impor teks sebagai tk
+impor dokumen
+impor keadaan sebagai kd
+impor kompilasi sebagai km
+
+fungsi bulak_balik(): boolan
+    var jalur = "bangun/uji_dokumen.alur"
+    var ok = salah
+    jika dokumen.tulis(jalur, "satu\ndua\n") galat _ maka
+        ok = salah
+    lainnya _
+        jika dokumen.baca(jalur) galat _ maka
+            ok = salah
+        lainnya isi
+            ok = tk.banding(tk.lihat(isi), "satu\ndua\n") == 0
+            tk.lepas(isi)
+        selesai
+    selesai
+    jika berkas.hapus(jalur) galat _ maka
+        ok = salah
+    lainnya _
+    selesai
+    kembalikan ok
+selesai
+
+fungsi program_cocok(): boolan
+    jika km.jalur_program("a/b.alur") galat _ maka
+        kembalikan salah
+    lainnya p
+        var ok = tk.banding(tk.lihat(p), "a/b.exe") == 0
+        tk.lepas(p)
+        kembalikan ok
+    selesai
+selesai
+
+fungsi bukan_sumber(): boolan
+    jika km.jalur_program("a.txt") galat _ maka
+        kembalikan benar
+    lainnya p
+        tk.lepas(p)
+        kembalikan salah
+    selesai
+selesai
+
+uji "keadaan: berubah"
+    var k = kd.baru()
+    pastikan(kd.berubah(&k, "") == salah dan kd.berubah(&k, "x"), "awal")
+    kd.atur(&k, "a.alur", "x")
+    pastikan(kd.berubah(&k, "x") == salah, "tersimpan")
+    kd.lepas(&k)
+selesai
+
+uji "dokumen: tulis dan baca"
+    pastikan(bulak_balik(), "bulak-balik")
+selesai
+
+uji "kompilasi: jalur program"
+    pastikan(program_cocok() dan bukan_sumber(), "jalur")
+selesai

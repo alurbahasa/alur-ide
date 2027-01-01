@@ -1,4 +1,4 @@
-# M4: jendela, kontrol, tata letak.
+# M4: jendela, menu, kontrol, tata letak.
 impor gui.gui sebagai gui
 impor gui.peristiwa sebagai pr
 
@@ -7,12 +7,45 @@ ekspor rekaman Tampilan
     editor: pr.Objek
     keluaran: pr.Objek
     papan: pr.Objek
+    baru: pr.Objek
+    buka: pr.Objek
+    simpan: pr.Objek
+    keluar: pr.Objek
+    kompilasi: pr.Objek
+    jalankan: pr.Objek
+selesai
+
+fungsi butir(a: gui.Aplikasi, m: pr.Objek, isi: teks): pr.Objek
+    var b = tegas gui.butir_menu(a, m, isi)
+    kembalikan b
 selesai
 
 ekspor fungsi susun(a: gui.Aplikasi): Tampilan
     var j = tegas gui.jendela(a, "Alur IDE", 100, 100, 800, 600)
-    var editor = tegas gui.area_teks(a, j, "", 10, 10, 760, 360)
-    var keluaran = tegas gui.area_teks(a, j, "", 10, 380, 760, 130)
+    var bar = tegas gui.menu_bar(a, j)
+    var berkas = tegas gui.menu(a, bar, "&Berkas")
+    var baru = butir(a, berkas, "&Baru\tCtrl+N")
+    var buka = butir(a, berkas, "B&uka...\tCtrl+O")
+    var simpan = butir(a, berkas, "&Simpan\tCtrl+S")
+    gui.menu_pemisah(a, berkas)
+    var keluar = butir(a, berkas, "&Keluar")
+    var bangun = tegas gui.menu(a, bar, "Ba&ngun")
+    var kompilasi = butir(a, bangun, "&Kompilasi\tF8")
+    var jalankan = butir(a, bangun, "&Jalankan\tF5")
+    var editor = tegas gui.editor(a, j, 10, 10, 760, 340)
+    var keluaran = tegas gui.area_teks(a, j, "", 10, 360, 760, 130)
     var papan = tegas gui.papan_status(a, j, 1)
-    kembalikan Tampilan(jendela: j, editor: editor, keluaran: keluaran, papan: papan)
+    gui.tahan_penutupan(a, j, benar)
+    kembalikan Tampilan(
+        jendela: j,
+        editor: editor,
+        keluaran: keluaran,
+        papan: papan,
+        baru: baru,
+        buka: buka,
+        simpan: simpan,
+        keluar: keluar,
+        kompilasi: kompilasi,
+        jalankan: jalankan,
+    )
 selesai

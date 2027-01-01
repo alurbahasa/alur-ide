@@ -1,10 +1,14 @@
 # API publik GUI. Gagal OS = `GalatGui`; handle basi atau salah jenis = panik.
 impor dasar sebagai d
 impor peristiwa sebagai pr ambil Objek
+impor windows.bilah sebagai bl
 impor windows.jendela sebagai jd
 impor windows.kontrol sebagai kt
 impor windows.menu sebagai mn
+impor windows.pembagi sebagai pb
+impor windows.tab sebagai tb
 impor windows.dialog sebagai dl
+impor windows.editor sebagai ed
 impor opsi
 impor teks sebagai tk
 
@@ -69,6 +73,11 @@ ekspor fungsi sembunyikan(a: Aplikasi, o: pr.Objek)
     selesai
 selesai
 
+# Bila `tahan`, tombol tutup hanya mengirim `Ditutup`; tutup dengan `hancurkan`.
+ekspor fungsi tahan_penutupan(a: Aplikasi, j: pr.Objek, tahan: boolan)
+    jd.tahan_penutupan(a.keadaan, bulat(j), tahan)
+selesai
+
 # Jendela atau kontrol; tanpa peristiwa `Ditutup`.
 ekspor fungsi hancurkan(a: Aplikasi, o: pr.Objek)
     jika d.bergolongan(a.keadaan, bulat(o), d.gol_jendela) maka
@@ -76,6 +85,46 @@ ekspor fungsi hancurkan(a: Aplikasi, o: pr.Objek)
     lainnya
         kt.hancurkan(a.keadaan, bulat(o))
     selesai
+selesai
+
+# Kontrol saja; satuan logis.
+ekspor fungsi tata(a: Aplikasi, o: pr.Objek, x: bulat, y: bulat, l: bulat, t: bulat)
+    kt.tata(a.keadaan, bulat(o), x, y, l, t)
+selesai
+
+ekspor fungsi judul_atur(a: Aplikasi, j: pr.Objek, isi: teks): boolan
+    kembalikan kt.judul_atur(a.keadaan, bulat(j), isi)
+selesai
+
+# Khusus area teks.
+ekspor fungsi font_tetap(a: Aplikasi, o: pr.Objek): boolan
+    kembalikan kt.font_tetap(a.keadaan, bulat(o))
+selesai
+
+# Baris logis dan kolom (satuan UTF-16) mulai 1; area teks atau editor.
+fungsi editor_saja(a: Aplikasi, o: pr.Objek): boolan
+    kembalikan d.bergolongan(a.keadaan, bulat(o), d.gol_editor)
+selesai
+
+ekspor fungsi kursor_baris(a: Aplikasi, o: pr.Objek): bulat
+    jika editor_saja(a, o) maka
+        kembalikan ed.kursor_baris(a.keadaan, bulat(o))
+    selesai
+    kembalikan kt.kursor_baris(a.keadaan, bulat(o))
+selesai
+
+ekspor fungsi kursor_kolom(a: Aplikasi, o: pr.Objek): bulat
+    jika editor_saja(a, o) maka
+        kembalikan ed.kursor_kolom(a.keadaan, bulat(o))
+    selesai
+    kembalikan kt.kursor_kolom(a.keadaan, bulat(o))
+selesai
+
+ekspor fungsi kursor_pindah(a: Aplikasi, o: pr.Objek, baris: bulat, kolom: bulat): boolan
+    jika editor_saja(a, o) maka
+        kembalikan ed.kursor_pindah(a.keadaan, bulat(o), baris, kolom)
+    selesai
+    kembalikan kt.kursor_pindah(a.keadaan, bulat(o), baris, kolom)
 selesai
 
 # Apakah pegangan masih hidup.
@@ -184,6 +233,46 @@ ekspor fungsi kombo(a: Aplikasi, j: pr.Objek, x: bulat, y: bulat, l: bulat, t: b
     kembalikan jadi(kt.kombo(a.keadaan, bulat(j), x, y, l, t))
 selesai
 
+# Deretan tab saja; aplikasi menata dan menampilkan isi tiap tab di bawahnya.
+ekspor fungsi tab_dokumen(a: Aplikasi, j: pr.Objek, x: bulat, y: bulat, l: bulat, t: bulat): pr.Objek!GalatGui
+    kembalikan jadi(tb.tab_dokumen(a.keadaan, bulat(j), x, y, l, t))
+selesai
+
+# Garis geser; `tegak` = digeser kiri-kanan. Geser mengirim `NilaiBerubah`; tata panel dengan `tata`.
+ekspor fungsi pembagi(
+    a: Aplikasi,
+    j: pr.Objek,
+    tegak: boolan,
+    x: bulat,
+    y: bulat,
+    l: bulat,
+    t: bulat,
+): pr.Objek!GalatGui
+    kembalikan jadi(pb.pembagi(a.keadaan, bulat(j), tegak, x, y, l, t))
+selesai
+
+# `x` logis bila tegak, selain itu `y`.
+ekspor fungsi pembagi_posisi(a: Aplikasi, p: pr.Objek): bulat
+    kembalikan pb.pembagi_posisi(a.keadaan, bulat(p))
+selesai
+
+# Editor kode bernomor baris (RichEdit). Ubah isi mengirim `NilaiBerubah`.
+ekspor fungsi editor(a: Aplikasi, j: pr.Objek, x: bulat, y: bulat, l: bulat, t: bulat): pr.Objek!GalatGui
+    kembalikan jadi(ed.editor(a.keadaan, bulat(j), x, y, l, t))
+selesai
+
+# Mewarnai `n` satuan UTF-16 dalam satu baris editor; `warna` = 0xRRGGBB.
+ekspor fungsi warnai(
+    a: Aplikasi,
+    e: pr.Objek,
+    baris: bulat,
+    kolom: bulat,
+    n: bulat,
+    warna: bulat,
+): boolan
+    kembalikan ed.warnai(a.keadaan, bulat(e), baris, kolom, n, warna)
+selesai
+
 # ---- Nilai ----
 
 ekspor fungsi teks_atur(a: Aplikasi, o: pr.Objek, isi: teks): boolan
@@ -211,31 +300,62 @@ ekspor fungsi centang_atur(a: Aplikasi, o: pr.Objek, nilai: boolan)
     selesai
 selesai
 
-# ---- Butir daftar dan kombo (nomor mulai 1) ----
+# ---- Butir daftar, kombo, dan tab (nomor mulai 1) ----
 
+fungsi tab_saja(a: Aplikasi, o: pr.Objek): boolan
+    kembalikan d.bergolongan(a.keadaan, bulat(o), d.gol_tab)
+selesai
+
+# Tab: teks di atas 1023 bait = `salah`.
 ekspor fungsi butir_tambah(a: Aplikasi, o: pr.Objek, isi: teks): boolan
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_tambah(a.keadaan, bulat(o), isi)
+    selesai
     kembalikan kt.butir_tambah(a.keadaan, bulat(o), isi)
 selesai
 
+ekspor fungsi butir_hapus(a: Aplikasi, o: pr.Objek, nomor: bulat): boolan
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_hapus(a.keadaan, bulat(o), nomor)
+    selesai
+    kembalikan kt.butir_hapus(a.keadaan, bulat(o), nomor)
+selesai
+
 ekspor fungsi butir_kosongkan(a: Aplikasi, o: pr.Objek)
-    kt.butir_kosongkan(a.keadaan, bulat(o))
+    jika tab_saja(a, o) maka
+        tb.butir_kosongkan(a.keadaan, bulat(o))
+    lainnya
+        kt.butir_kosongkan(a.keadaan, bulat(o))
+    selesai
 selesai
 
 ekspor fungsi butir_jumlah(a: Aplikasi, o: pr.Objek): bulat
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_jumlah(a.keadaan, bulat(o))
+    selesai
     kembalikan kt.butir_jumlah(a.keadaan, bulat(o))
 selesai
 
 # 0 = tidak ada pilihan.
 ekspor fungsi butir_terpilih(a: Aplikasi, o: pr.Objek): bulat
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_terpilih(a.keadaan, bulat(o))
+    selesai
     kembalikan kt.butir_terpilih(a.keadaan, bulat(o))
 selesai
 
 ekspor fungsi butir_pilih(a: Aplikasi, o: pr.Objek, nomor: bulat): boolan
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_pilih(a.keadaan, bulat(o), nomor)
+    selesai
     kembalikan kt.butir_pilih(a.keadaan, bulat(o), nomor)
 selesai
 
 # Hasil milik pemanggil.
 ekspor fungsi butir_teks(a: Aplikasi, o: pr.Objek, nomor: bulat): tk.TeksMilik
+    jika tab_saja(a, o) maka
+        kembalikan tb.butir_teks(a.keadaan, bulat(o), nomor)
+    selesai
     kembalikan kt.butir_teks(a.keadaan, bulat(o), nomor)
 selesai
 
@@ -260,7 +380,26 @@ ekspor fungsi menu_pemisah(a: Aplikasi, m: pr.Objek): boolan
 selesai
 
 ekspor fungsi izin_atur(a: Aplikasi, butir: pr.Objek, nilai: boolan): boolan
-    kembalikan mn.izin_atur(a.keadaan, bulat(butir), nilai)
+    var ok = mn.izin_atur(a.keadaan, bulat(butir), nilai)
+    bl.izin(a.keadaan, bulat(butir), nilai)
+    kembalikan ok
+selesai
+
+# ---- Bilah alat ----
+
+# Satu per jendela, di atas area klien.
+ekspor fungsi bilah(a: Aplikasi, j: pr.Objek): pr.Objek!GalatGui
+    kembalikan jadi(bl.bilah(a.keadaan, bulat(j)))
+selesai
+
+# Klik mengirim `MenuDipilih` bersumber `butir`.
+ekspor fungsi bilah_tombol(a: Aplikasi, b: pr.Objek, butir: pr.Objek, isi: teks): boolan
+    var izin_awal = mn.diizinkan(a.keadaan, bulat(butir))
+    kembalikan bl.bilah_tombol(a.keadaan, bulat(b), bulat(butir), isi, izin_awal)
+selesai
+
+ekspor fungsi bilah_tinggi(a: Aplikasi, b: pr.Objek): bulat
+    kembalikan bl.bilah_tinggi(a.keadaan, bulat(b))
 selesai
 
 # ---- Pewaktu dan papan status ----

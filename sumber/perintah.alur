@@ -1,0 +1,230 @@
+# M5: aksi baru, buka, simpan, kompilasi, jalankan.
+impor gui.gui sebagai gui
+impor gui.peristiwa sebagai pr
+impor jalur sebagai jl
+impor opsi
+impor teks sebagai tk
+impor teks.pembangun sebagai pb
+impor dokumen
+impor keadaan sebagai kd
+impor kompilasi sebagai km
+impor tata
+
+tetap judul = "Alur IDE"
+tetap saringan = "Alur|*.alur|Semua|*.*"
+# 512 KiB.
+tetap maks_keluaran = 524288
+
+fungsi status(a: gui.Aplikasi, t: tata.Tampilan, isi: teks)
+    var _ok = gui.papan_status_teks(a, t.papan, 1, isi)
+selesai
+
+fungsi galat_tampil(a: gui.Aplikasi, t: tata.Tampilan, isi: teks)
+    var _ok = gui.pesan_galat(a, t.jendela, judul, isi)
+selesai
+
+# `benar` bila isi editor boleh dibuang.
+fungsi boleh_buang(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan): boolan
+    var isi = gui.teks_ambil(a, t.editor)
+    var ubah = kd.berubah(k, tk.lihat(isi))
+    tk.lepas(isi)
+    jika ubah == salah maka
+        kembalikan benar
+    selesai
+    jika gui.pesan_tanya(a, t.jendela, judul, "Perubahan belum disimpan. Buang perubahan?") galat _ maka
+        kembalikan salah
+    lainnya ya
+        kembalikan ya
+    selesai
+selesai
+
+# Isi tersimpan diambil dari editor agar akhir baris sebanding.
+fungsi muat(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, jalur: teks, isi: teks)
+    var _ok = gui.teks_atur(a, t.editor, isi)
+    var tampil = gui.teks_ambil(a, t.editor)
+    kd.atur(k, jalur, tk.lihat(tampil))
+    tk.lepas(tampil)
+    var _ok2 = gui.teks_atur(a, t.keluaran, "")
+selesai
+
+ekspor fungsi baru(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan)
+    jika boleh_buang(a, t, k) maka
+        muat(a, t, k, "", "")
+        status(a, t, "Berkas baru.")
+    selesai
+selesai
+
+fungsi buka_jalur(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, jalur: teks)
+    jika dokumen.baca(jalur) galat e maka
+        cocokkan e
+            kasus dokumen.GalatDokumen.TerlaluBesar maka
+                galat_tampil(a, t, "Berkas lebih dari 1 MiB.")
+            kasus dokumen.GalatDokumen.BukanTeks maka
+                galat_tampil(a, t, "Berkas bukan teks UTF-8.")
+            kasus _ maka
+                galat_tampil(a, t, "Gagal membaca berkas.")
+        selesai
+    lainnya isi
+        muat(a, t, k, jalur, tk.lihat(isi))
+        tk.lepas(isi)
+        status(a, t, jalur)
+    selesai
+selesai
+
+ekspor fungsi buka(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan)
+    jika boleh_buang(a, t, k) == salah maka
+        kembalikan
+    selesai
+    jika gui.berkas_buka(a, t.jendela, "Buka", saringan, "") galat _ maka
+        galat_tampil(a, t, "Dialog buka gagal.")
+    lainnya pilihan
+        cocokkan pilihan
+            kasus opsi.Opsi.Ada(asli) maka
+                var jalur = jl.dari_asli(tk.lihat(asli))
+                buka_jalur(a, t, k, tk.lihat(jalur))
+                tk.lepas(jalur)
+                tk.lepas(asli)
+            kasus opsi.Opsi.Tidak maka
+        selesai
+    selesai
+selesai
+
+fungsi simpan_ke(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, jalur: teks): boolan
+    var isi = gui.teks_ambil(a, t.editor)
+    var ok = salah
+    jika dokumen.tulis(jalur, tk.lihat(isi)) galat _ maka
+        galat_tampil(a, t, "Gagal menyimpan berkas.")
+    lainnya v
+        ok = v
+        kd.atur(k, jalur, tk.lihat(isi))
+        status(a, t, tk.lihat(k.jalur))
+    selesai
+    tk.lepas(isi)
+    kembalikan ok
+selesai
+
+# `salah` bila batal atau gagal.
+ekspor fungsi simpan(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan): boolan
+    jika panjang(tk.lihat(k.jalur)) > 0 maka
+        kembalikan simpan_ke(a, t, k, tk.lihat(k.jalur))
+    selesai
+    var ok = salah
+    jika gui.berkas_simpan(a, t.jendela, "Simpan", saringan, "", "tanpa_nama.alur") galat _ maka
+        galat_tampil(a, t, "Dialog simpan gagal.")
+    lainnya pilihan
+        cocokkan pilihan
+            kasus opsi.Opsi.Ada(asli) maka
+                var jalur = jl.dari_asli(tk.lihat(asli))
+                ok = simpan_ke(a, t, k, tk.lihat(jalur))
+                tk.lepas(jalur)
+                tk.lepas(asli)
+            kasus opsi.Opsi.Tidak maka
+        selesai
+    selesai
+    kembalikan ok
+selesai
+
+# Dipotong pada batas karakter UTF-8.
+fungsi tampil_keluaran(a: gui.Aplikasi, t: tata.Tampilan, isi: teks, kode: bulat)
+    var n = panjang(isi)
+    jika n > maks_keluaran maka
+        n = maks_keluaran
+        selama n > 0 dan (bulat(isi[n]) bit_dan 192) == 128 lakukan
+            n = n - 1
+        selesai
+    selesai
+    var p = pb.baru()
+    jika tk.sah_utf8(isi[0:n]) maka
+        pb.tambah(&p, isi[0:n])
+    lainnya
+        pb.tambah(&p, "(keluaran bukan UTF-8)")
+    selesai
+    pb.tambah(&p, "\nKode keluar: ")
+    pb.tambah_bulat(&p, kode)
+    var _ok = gui.teks_atur(a, t.keluaran, pb.hasil(p))
+    pb.lepas(p)
+selesai
+
+fungsi galat_kompilasi(a: gui.Aplikasi, t: tata.Tampilan, e: km.GalatKompilasi)
+    cocokkan e
+        kasus km.GalatKompilasi.TanpaAlur maka
+            galat_tampil(a, t, "Variabel ALUR wajib berisi jalur absolut `alur`.")
+        kasus km.GalatKompilasi.BukanSumber maka
+            galat_tampil(a, t, "Hanya berkas .alur yang dapat dikompilasi.")
+        kasus km.GalatKompilasi.GagalJalan maka
+            galat_tampil(a, t, "Proses gagal dijalankan.")
+    selesai
+    status(a, t, "Gagal.")
+selesai
+
+# Simpan lalu bangun; `benar` bila program siap.
+fungsi bangun(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, program: teks): boolan
+    status(a, t, "Mengompilasi...")
+    var ok = salah
+    jika km.kompilasi(tk.lihat(k.jalur), program) galat e maka
+        galat_kompilasi(a, t, e)
+    lainnya h
+        tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
+        ok = h.kode == 0
+        tk.lepas(h.keluaran)
+        jika ok maka
+            status(a, t, "Kompilasi berhasil.")
+        lainnya
+            status(a, t, "Kompilasi gagal.")
+        selesai
+    selesai
+    kembalikan ok
+selesai
+
+fungsi luncurkan(a: gui.Aplikasi, t: tata.Tampilan, program: teks)
+    status(a, t, "Menjalankan...")
+    jika km.jalankan(program) galat e maka
+        galat_kompilasi(a, t, e)
+    lainnya h
+        tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
+        tk.lepas(h.keluaran)
+        status(a, t, "Selesai.")
+    selesai
+selesai
+
+ekspor fungsi kompilasi(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, lalu_jalankan: boolan)
+    jika simpan(a, t, k) == salah maka
+        kembalikan
+    selesai
+    jika km.jalur_program(tk.lihat(k.jalur)) galat e maka
+        galat_kompilasi(a, t, e)
+    lainnya program
+        jika bangun(a, t, k, tk.lihat(program)) dan lalu_jalankan maka
+            luncurkan(a, t, tk.lihat(program))
+        selesai
+        tk.lepas(program)
+    selesai
+selesai
+
+ekspor fungsi tutup(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan)
+    jika boleh_buang(a, t, k) maka
+        gui.hancurkan(a, t.jendela)
+    selesai
+selesai
+
+ekspor fungsi pilih(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, sumber: pr.Objek)
+    var s = bulat(sumber)
+    jika s == bulat(t.baru) maka
+        baru(a, t, k)
+    selesai
+    jika s == bulat(t.buka) maka
+        buka(a, t, k)
+    selesai
+    jika s == bulat(t.simpan) maka
+        var _ok = simpan(a, t, k)
+    selesai
+    jika s == bulat(t.kompilasi) maka
+        kompilasi(a, t, k, salah)
+    selesai
+    jika s == bulat(t.jalankan) maka
+        kompilasi(a, t, k, benar)
+    selesai
+    jika s == bulat(t.keluar) maka
+        tutup(a, t, k)
+    selesai
+selesai

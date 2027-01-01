@@ -1,0 +1,67 @@
+# M3: cari dan panggil `alur`.
+impor proses sebagai pr
+impor jalur sebagai jl
+impor opsi
+impor teks sebagai tk
+impor teks.pembangun sebagai pb
+impor windows.program sebagai program
+
+ekspor jenis GalatKompilasi
+    TanpaAlur
+    BukanSumber
+    GagalJalan
+selesai
+
+# Jalur program hasil; milik pemanggil.
+ekspor fungsi jalur_program(sumber: teks): tk.TeksMilik!GalatKompilasi
+    var n = panjang(sumber)
+    jika tk.akhir_dengan(sumber, ".alur") == salah maka
+        kembalikan GalatKompilasi.BukanSumber
+    selesai
+    var p = pb.baru()
+    pb.tambah(&p, sumber[0:n - 5])
+    pb.tambah(&p, program.akhiran_program)
+    var hasil = pb.ke_teks(p)
+    pb.lepas(p)
+    kembalikan hasil
+selesai
+
+fungsi tangkap(perintah: teks, argumen: []teks): pr.HasilProses!GalatKompilasi
+    jika pr.jalankan_tangkap(perintah, argumen) galat _ maka
+        kembalikan GalatKompilasi.GagalJalan
+    lainnya h
+        kembalikan h
+    selesai
+selesai
+
+# `ALUR` wajib absolut agar tidak dicari di folder dokumen (CWE-427).
+ekspor fungsi kompilasi(sumber: teks, keluaran: teks): pr.HasilProses!GalatKompilasi
+    cocokkan pr.lingkungan("ALUR")
+        kasus opsi.Opsi.Ada(asli) maka
+            var baku = jl.dari_asli(asli)
+            var absolut = jl.adalah_absolut(tk.lihat(baku))
+            tk.lepas(baku)
+            jika absolut == salah maka
+                kembalikan GalatKompilasi.TanpaAlur
+            selesai
+            var mem = alokasi<teks>(4)
+            var a = irisan(mem, 4)
+            a[0] = "bangun"
+            a[1] = sumber
+            a[2] = "-o"
+            a[3] = keluaran
+            var h = coba tangkap(asli, a)
+            bebaskan(mem, 4)
+            kembalikan h
+        kasus opsi.Opsi.Tidak maka
+            kembalikan GalatKompilasi.TanpaAlur
+    selesai
+selesai
+
+ekspor fungsi jalankan(jalur_hasil: teks): pr.HasilProses!GalatKompilasi
+    var mem = alokasi<teks>(1)
+    var a = irisan(mem, 1)
+    var h = coba tangkap(jalur_hasil, a[0:0])
+    bebaskan(mem, 1)
+    kembalikan h
+selesai

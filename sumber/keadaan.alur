@@ -1,0 +1,30 @@
+# M1: jalur aktif dan isi tersimpan.
+impor teks sebagai tk
+
+ekspor rekaman Keadaan
+    jalur: tk.TeksMilik # kosong = belum bernama
+    tersimpan: tk.TeksMilik
+selesai
+
+ekspor fungsi baru(): Keadaan
+    kembalikan Keadaan(jalur: tk.salin_teks(""), tersimpan: tk.salin_teks(""))
+selesai
+
+# Menyalin; argumen boleh menunjuk isi lama.
+ekspor fungsi atur(k: *Keadaan, jalur: teks, isi: teks)
+    var j = tk.salin_teks(jalur)
+    var s = tk.salin_teks(isi)
+    tk.lepas(k.jalur)
+    tk.lepas(k.tersimpan)
+    k.jalur = j
+    k.tersimpan = s
+selesai
+
+ekspor fungsi berubah(k: *Keadaan, isi: teks): boolan
+    kembalikan tk.banding(tk.lihat(k.tersimpan), isi) != 0
+selesai
+
+ekspor fungsi lepas(k: *Keadaan)
+    tk.lepas(k.jalur)
+    tk.lepas(k.tersimpan)
+selesai

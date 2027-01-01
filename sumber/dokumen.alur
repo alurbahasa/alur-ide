@@ -1,0 +1,130 @@
+# M2: baca dan tulis berkas.
+impor berkas
+impor teks sebagai tk
+impor teks.pembangun sebagai pb
+
+# 1 MiB.
+ekspor tetap maks_berkas = 1048576
+
+ekspor jenis GalatDokumen
+    GagalBaca
+    GagalTulis
+    TerlaluBesar
+    BukanTeks
+selesai
+
+# Byte terbaca; paling banyak satu byte di atas batas (CWE-400).
+fungsi isi_penuh(b: berkas.Berkas, tujuan: []byte): bulat!GalatDokumen
+    var n = 0
+    var terus = benar
+    selama terus dan n < panjang(tujuan) lakukan
+        jika berkas.baca(b, tujuan[n:panjang(tujuan)]) galat _ maka
+            kembalikan GalatDokumen.GagalBaca
+        lainnya k
+            n = n + k
+            terus = k > 0
+        selesai
+    selesai
+    kembalikan n
+selesai
+
+# Hanya UTF-8 tanpa NUL; hasil milik pemanggil.
+fungsi ke_isi(data: []byte): tk.TeksMilik!GalatDokumen
+    var p = pb.baru()
+    var ada_nul = salah
+    untuk i dalam 0 .. panjang(data) lakukan
+        jika data[i] == byte(0) maka
+            ada_nul = benar
+        selesai
+        pb.tambah_byte(&p, data[i])
+    selesai
+    jika ada_nul atau tk.sah_utf8(pb.hasil(p)) == salah maka
+        pb.lepas(p)
+        kembalikan GalatDokumen.BukanTeks
+    selesai
+    var isi = pb.ke_teks(p)
+    pb.lepas(p)
+    kembalikan isi
+selesai
+
+ekspor fungsi baca(jalur: teks): tk.TeksMilik!GalatDokumen
+    jika berkas.buka(jalur, berkas.ModeBuka.Baca) galat _ maka
+        kembalikan GalatDokumen.GagalBaca
+    lainnya b
+        var kapasitas = maks_berkas + 1
+        var mem = alokasi<byte>(kapasitas)
+        var data = irisan(mem, kapasitas)
+        var n = -1
+        jika isi_penuh(b, data) galat _ maka
+            n = -1
+        lainnya k
+            n = k
+        selesai
+        jika berkas.tutup(b) galat _ maka
+            n = -1
+        lainnya _
+        selesai
+        jika n < 0 maka
+            bebaskan(mem, kapasitas)
+            kembalikan GalatDokumen.GagalBaca
+        selesai
+        jika n > maks_berkas maka
+            bebaskan(mem, kapasitas)
+            kembalikan GalatDokumen.TerlaluBesar
+        selesai
+        jika ke_isi(data[0:n]) galat e maka
+            bebaskan(mem, kapasitas)
+            kembalikan e
+        lainnya isi
+            bebaskan(mem, kapasitas)
+            kembalikan isi
+        selesai
+    selesai
+selesai
+
+fungsi tulis_baru(jalur: teks, isi: teks): boolan
+    var data = tk.salin_teks(isi)
+    var ok = salah
+    jika berkas.buka(jalur, berkas.ModeBuka.Tulis) galat _ maka
+        ok = salah
+    lainnya b
+        jika berkas.tulis_semua(b, irisan(data.data, bulat(data.panjang))) galat _ maka
+            ok = salah
+        lainnya v
+            ok = v
+        selesai
+        jika berkas.tutup(b) galat _ maka
+            ok = salah
+        lainnya v
+            ok = ok dan v
+        selesai
+    selesai
+    tk.lepas(data)
+    kembalikan ok
+selesai
+
+# Lewat `.tmp` lalu timpa: berkas lama utuh bila gagal.
+ekspor fungsi tulis(jalur: teks, isi: teks): boolan!GalatDokumen
+    var p = pb.baru()
+    pb.tambah(&p, jalur)
+    pb.tambah(&p, ".tmp")
+    var ok = tulis_baru(pb.hasil(p), isi)
+    jika ok maka
+        jika berkas.ganti_timpa(pb.hasil(p), jalur) galat _ maka
+            ok = salah
+        lainnya v
+            ok = v
+        selesai
+    selesai
+    jika ok == salah maka
+        jika berkas.hapus(pb.hasil(p)) galat _ maka
+            ok = salah
+        lainnya _
+        selesai
+    selesai
+    pb.lepas(p)
+    jika ok == salah maka
+        kembalikan GalatDokumen.GagalTulis
+    selesai
+    kembalikan benar
+selesai

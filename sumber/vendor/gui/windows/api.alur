@@ -9,6 +9,7 @@ ekspor tetap anak = 5
 
 luar "kernel32.dll"
     fungsi GetModuleHandleW(nama: bulat): bulat
+    fungsi GetLastError(): taktanda32
 selesai
 
 luar "user32.dll"
@@ -32,7 +33,60 @@ luar "user32.dll"
     fungsi GetWindow(h: bulat, cmd: taktanda32): bulat
     fungsi ShowWindow(h: bulat, cmd: bulat32): bulat32
     fungsi DestroyWindow(h: bulat): bulat32
+    fungsi RegisterClassExW(kelas: *KelasJendela): taktanda32
+    fungsi LoadCursorW(inst: bulat, nama: bulat): bulat
+    fungsi DefWindowProcW(h: bulat, m: taktanda32, w: bulat, l: bulat): bulat
+    fungsi SetFocus(h: bulat): bulat
+    fungsi GetWindowLongW(h: bulat, indeks: bulat32): bulat32
+    fungsi GetClientRect(h: bulat, r: *Kotak): bulat32
     fungsi DestroyAcceleratorTable(tabel: bulat): bulat32
+    fungsi SetWindowPos(
+        h: bulat,
+        sesudah: bulat,
+        x: bulat32,
+        y: bulat32,
+        l: bulat32,
+        t: bulat32,
+        bendera: taktanda32,
+    ): bulat32
+    fungsi GetParent(h: bulat): bulat
+    fungsi GetKeyState(kunci: bulat32): taktanda32
+    fungsi GetNextDlgTabItem(dlg: bulat, ctl: bulat, mundur: bulat32): bulat
+    fungsi GetSysColor(i: bulat32): taktanda32
+    fungsi GetSysColorBrush(i: bulat32): bulat
+    fungsi SystemParametersInfoForDpi(
+        aksi: taktanda32,
+        param: taktanda32,
+        data: *byte,
+        bendera: taktanda32,
+        dpi: taktanda32,
+    ): bulat32
+selesai
+
+luar "comctl32.dll"
+    fungsi InitCommonControlsEx(icc: *taktanda32): bulat32
+selesai
+
+luar "gdi32.dll"
+    fungsi CreateFontIndirectW(lf: *byte): bulat
+    fungsi SetTextColor(dc: bulat, c: taktanda32): taktanda32
+    fungsi DeleteObject(o: bulat): bulat32
+selesai
+
+# WNDCLASSEXW.
+rekaman KelasJendela
+    ukuran: taktanda32
+    gaya: taktanda32
+    proc: *byte
+    ekstra_kelas: bulat32
+    ekstra_jendela: bulat32
+    inst: bulat
+    ikon: bulat
+    kursor: bulat
+    latar: bulat
+    menu: bulat
+    nama: *byte
+    ikon_kecil: bulat
 selesai
 
 # RECT.
@@ -52,9 +106,12 @@ ekspor rekaman RekamanJendela
     lebar: bulat
     tinggi: bulat
     papan: bulat
+    bilah: bulat
     id_bawaan: bulat
     akselerator: bulat
     kontrol_dibuat: bulat
+    tahan_tutup: boolan
+    font_tetap: bulat
 selesai
 
 # Rect logis kontrol, ditunjuk `GWLP_USERDATA`; dilepas jendela induk.
@@ -63,6 +120,7 @@ ekspor rekaman RekamanKontrol
     y: bulat
     lebar: bulat
     tinggi: bulat
+    tetap_font: boolan
 selesai
 
 # ---- Jendela native ----
@@ -146,6 +204,244 @@ ekspor fungsi pasang_font(h: bulat, font: bulat)
         # WM_SETFONT = 48.
         kirim(h, 48, font, 1)
     selesai
+selesai
+
+# Urutan Z dan fokus tetap; `bendera` SWP_* (SWP_NOZORDER | SWP_NOACTIVATE = 20).
+ekspor fungsi posisi(h: bulat, x: bulat32, y: bulat32, l: bulat32, t: bulat32, bendera: bulat)
+    tidak_aman
+        SetWindowPos(h, 0, x, y, l, t, taktanda32(bendera))
+    selesai
+selesai
+
+# Kontrol anak beserta id, rekaman rect logis, dan font jendela; 0 bila OS gagal.
+ekspor fungsi buat_anak(
+    induk: bulat,
+    gaya_ex: bulat,
+    kelas: *byte,
+    isi: *byte,
+    gaya: bulat,
+    x: bulat,
+    y: bulat,
+    l: bulat,
+    t: bulat,
+): bulat
+    var r = rekaman_jendela(induk)
+    var id = 0
+    var dpi = 0
+    tidak_aman
+        # Id 1 dan 2 milik IDOK dan IDCANCEL.
+        id = 100 + r.kontrol_dibuat
+        dpi = r.dpi
+    selesai
+    var h = buat_native(
+        gaya_ex,
+        kelas,
+        isi,
+        gaya,
+        piksel(x, dpi),
+        piksel(y, dpi),
+        piksel(l, dpi),
+        piksel(t, dpi),
+        induk,
+        id,
+    )
+    jika h == 0 maka
+        kembalikan 0
+    selesai
+    tidak_aman
+        r.kontrol_dibuat = r.kontrol_dibuat + 1
+        var q = alokasi<RekamanKontrol>(1)
+        q.x = x
+        q.y = y
+        q.lebar = l
+        q.tinggi = t
+        q.tetap_font = salah
+        pasang_rekaman(h, penunjuk_ke<byte>(q))
+        pasang_font(h, r.font)
+    selesai
+    kembalikan h
+selesai
+
+# ---- Kelas dan pesan ----
+
+# `kursor`: id IDC_*; `latar`: indeks warna sistem + 1. Kelas yang sudah ada dianggap berhasil.
+ekspor fungsi daftar_kelas(nama: *byte, proc: *byte, kursor: bulat, latar: bulat): boolan
+    var inst = instans()
+    tidak_aman
+        var kelas = KelasJendela(
+            ukuran: 80,
+            gaya: 0,
+            proc: proc,
+            ekstra_kelas: 0,
+            ekstra_jendela: 0,
+            inst: inst,
+            ikon: 0,
+            kursor: LoadCursorW(0, kursor),
+            latar: latar,
+            menu: 0,
+            nama: nama,
+            ikon_kecil: 0,
+        )
+        # ERROR_CLASS_ALREADY_EXISTS = 1410. Windows menyalin nama kelas.
+        kembalikan RegisterClassExW(&kelas) != 0 atau GetLastError() == 1410
+    selesai
+selesai
+
+ekspor fungsi proses_bawaan(h: bulat, pesan: bulat, w: bulat, l: bulat): bulat
+    tidak_aman
+        kembalikan DefWindowProcW(h, taktanda32(pesan), w, l)
+    selesai
+selesai
+
+ekspor fungsi fokus(h: bulat)
+    tidak_aman
+        SetFocus(h)
+    selesai
+selesai
+
+# GWL_STYLE = -16.
+ekspor fungsi gaya(h: bulat): bulat
+    tidak_aman
+        kembalikan bulat(GetWindowLongW(h, -16))
+    selesai
+selesai
+
+# Area klien dalam piksel; nol bila gagal.
+ekspor fungsi area_klien(h: bulat): Kotak
+    var kotak = Kotak(kiri: 0, atas: 0, kanan: 0, bawah: 0)
+    tidak_aman
+        GetClientRect(h, &kotak)
+    selesai
+    kembalikan kotak
+selesai
+
+# ---- Font ----
+
+# Font pesan sistem (`lfMessageFont`, offset 408 dari NONCLIENTMETRICSW 504 byte); `tetap`:
+# muka diganti `Consolas` (lebar tetap). 0 bila gagal.
+ekspor fungsi font(dpi: bulat, tetap_lebar: boolan): bulat
+    var m = alokasi<byte>(504)
+    var hasil = 0
+    tidak_aman
+        var ukuran = irisan(penunjuk_ke<bulat32>(m), 1)
+        ukuran[0] = 504
+        # SPI_GETNONCLIENTMETRICS = 41.
+        jika SystemParametersInfoForDpi(41, 504, m, 0, taktanda32(dpi)) != 0 maka
+            var lf = irisan(penunjuk_geser<byte>(m, 408), 92)
+            jika tetap_lebar maka
+                # lfWidth (4..8) = 0; FIXED_PITCH | FF_MODERN = 49; lfFaceName mulai 28.
+                untuk i dalam 4 .. 8 lakukan
+                    lf[i] = byte(0)
+                selesai
+                lf[27] = byte(49)
+                untuk i dalam 28 .. 92 lakukan
+                    lf[i] = byte(0)
+                selesai
+                var nama = "Consolas"
+                untuk i dalam 0 .. panjang(nama) lakukan
+                    lf[28 + 2 * i] = nama[i]
+                selesai
+            selesai
+            hasil = CreateFontIndirectW(penunjuk_geser<byte>(m, 408))
+        selesai
+    selesai
+    bebaskan(m, 504)
+    kembalikan hasil
+selesai
+
+ekspor fungsi hapus_font(f: bulat)
+    jika f != 0 maka
+        tidak_aman
+            DeleteObject(f)
+        selesai
+    selesai
+selesai
+
+# Memakai font tetap jendela untuk area teks atau editor; `salah` bila OS gagal.
+ekspor fungsi pakai_font_tetap(induk: bulat, h: bulat): boolan
+    var r = rekaman_jendela(induk)
+    tidak_aman
+        jika r.font_tetap == 0 maka
+            r.font_tetap = font(r.dpi, benar)
+        selesai
+        jika r.font_tetap == 0 maka
+            kembalikan salah
+        selesai
+        var q = rekaman_kontrol(h)
+        q.tetap_font = benar
+        pasang_font(h, r.font_tetap)
+    selesai
+    kembalikan benar
+selesai
+
+# ---- Induk, kunci, warna, dan subkelas ----
+
+ekspor fungsi induk_dari(h: bulat): bulat
+    tidak_aman
+        kembalikan GetParent(h)
+    selesai
+selesai
+
+ekspor fungsi ditekan(kunci: bulat): boolan
+    tidak_aman
+        kembalikan GetKeyState(bulat32(kunci)) bit_dan 32768 != 0
+    selesai
+selesai
+
+ekspor fungsi tab_berikut(dialog: bulat, kontrol: bulat, mundur: boolan): bulat
+    var m = bulat32(0)
+    jika mundur maka
+        m = 1
+    selesai
+    tidak_aman
+        kembalikan GetNextDlgTabItem(dialog, kontrol, m)
+    selesai
+selesai
+
+ekspor fungsi warna_sistem(i: bulat): bulat
+    tidak_aman
+        kembalikan bulat(GetSysColor(bulat32(i)))
+    selesai
+selesai
+
+ekspor fungsi kuas_sistem(i: bulat): bulat
+    tidak_aman
+        kembalikan GetSysColorBrush(bulat32(i))
+    selesai
+selesai
+
+ekspor fungsi warna_teks(dc: bulat, warna: bulat)
+    tidak_aman
+        SetTextColor(dc, taktanda32(warna))
+    selesai
+selesai
+
+# GWLP_WNDPROC = -4; hasil prosedur lama.
+ekspor fungsi ganti_prosedur(h: bulat, proc: bulat): bulat
+    tidak_aman
+        kembalikan SetWindowLongPtrW(h, -4, proc)
+    selesai
+selesai
+
+# ---- Bilah ----
+
+# Mendaftarkan kelas bilah status, bilah alat, dan tab (ICC_BAR_CLASSES = 4, ICC_TAB_CLASSES = 8).
+ekspor fungsi siapkan_bar(): boolan
+    var icc = alokasi<taktanda32>(2)
+    var siap = salah
+    tidak_aman
+        var u = irisan(icc, 2)
+        u[0] = 8
+        u[1] = 12
+        siap = InitCommonControlsEx(icc) != 0
+    selesai
+    bebaskan(icc, 2)
+    kembalikan siap
+selesai
+
+# TB_AUTOSIZE = 1057.
+ekspor fungsi tata_bilah(h: bulat)
+    kirim(h, 1057, 0, 0)
 selesai
 
 # ---- Papan status ----

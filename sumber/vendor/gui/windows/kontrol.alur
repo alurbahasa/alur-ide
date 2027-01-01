@@ -5,7 +5,6 @@ impor windows.lebar sebagai lb
 impor teks sebagai tk
 
 luar "user32.dll"
-    fungsi GetWindowLongW(h: bulat, indeks: bulat32): bulat32
     fungsi SetWindowLongW(h: bulat, indeks: bulat32, nilai: bulat32): bulat32
     fungsi GetDlgCtrlID(h: bulat): bulat32
     fungsi SetWindowTextW(h: bulat, isi: *byte): bulat32
@@ -13,22 +12,11 @@ luar "user32.dll"
     fungsi GetWindowTextW(h: bulat, penyangga: *byte, maks: bulat32): bulat32
 selesai
 
-luar "comctl32.dll"
-    fungsi InitCommonControlsEx(icc: *taktanda32): bulat32
-selesai
-
 # ---- Pembuatan ----
-
-fungsi gaya(h: bulat): bulat
-    tidak_aman
-        # GWL_STYLE = -16.
-        kembalikan bulat(GetWindowLongW(h, -16))
-    selesai
-selesai
 
 # BS_AUTORADIOBUTTON = 9 pada BS_TYPEMASK = 15.
 fungsi radio(h: bulat): boolan
-    kembalikan h != 0 dan gaya(h) bit_dan 15 == 9
+    kembalikan h != 0 dan api.gaya(h) bit_dan 15 == 9
 selesai
 
 # Apakah kontrol terakhir jendela (papan status dilewati) tombol pilihan.
@@ -115,11 +103,8 @@ fungsi buat(
     jika tidak pilihan_baru dan ikut maka
         g = g + 131072
     selesai
-    var id = 0
     var bawaan = salah
     tidak_aman
-        # Id 1 dan 2 milik IDOK dan IDCANCEL.
-        id = 100 + r.kontrol_dibuat
         bawaan = tombol_biasa dan r.id_bawaan == 0
     selesai
     jika bawaan maka
@@ -128,39 +113,16 @@ fungsi buat(
     selesai
     var wk = lb.dari_teks(nama)
     var wi = lb.dari_isi(isi, area)
-    var dpi = 0
-    tidak_aman
-        dpi = r.dpi
-    selesai
-    var h = api.buat_native(
-        gx,
-        wk.data,
-        wi.data,
-        g,
-        api.piksel(x, dpi),
-        api.piksel(y, dpi),
-        api.piksel(l, dpi),
-        api.piksel(t, dpi),
-        induk,
-        id,
-    )
+    var h = api.buat_anak(induk, gx, wk.data, wi.data, g, x, y, l, t)
     lb.lepas(wi)
     lb.lepas(wk)
     jika h == 0 maka
         kembalikan 0
     selesai
     tidak_aman
-        r.kontrol_dibuat = r.kontrol_dibuat + 1
         jika bawaan maka
-            r.id_bawaan = id
+            r.id_bawaan = bulat(GetDlgCtrlID(h))
         selesai
-        var q = alokasi<api.RekamanKontrol>(1)
-        q.x = x
-        q.y = y
-        q.lebar = l
-        q.tinggi = t
-        api.pasang_rekaman(h, penunjuk_ke<byte>(q))
-        api.pasang_font(h, r.font)
         jika area maka
             # EM_SETLIMITTEXT = 197.
             api.kirim(h, 197, 1048576, 0)
@@ -272,7 +234,7 @@ selesai
 # BM_SETCHECK tidak mengosongkan anggota grup lain; grup dibatasi WS_GROUP.
 fungsi kosongkan_grup(h: bulat)
     var awal = h
-    selama gaya(awal) bit_dan 131072 == 0 lakukan
+    selama api.gaya(awal) bit_dan 131072 == 0 lakukan
         var lalu = api.tetangga(awal, api.sebelum)
         jika lalu == 0 maka
             hentikan
@@ -285,7 +247,7 @@ fungsi kosongkan_grup(h: bulat)
             api.kirim(c, 241, 0, 0)
         selesai
         c = api.tetangga(c, api.berikut)
-        jika c != 0 dan gaya(c) bit_dan 131072 != 0 maka
+        jika c != 0 dan api.gaya(c) bit_dan 131072 != 0 maka
             hentikan
         selesai
     selesai
@@ -295,7 +257,7 @@ selesai
 
 # Kontrol saja: bukan jendela, menu, pewaktu, atau papan status.
 fungsi slot_kontrol(k: *d.Keadaan, h: bulat): d.Slot
-    var s = slot(k, h, d.berteks + d.berkeadaan + d.berbutir)
+    var s = slot(k, h, d.berteks + d.berkeadaan + d.berbutir + d.gol_pembagi)
     pastikan(s.induk != 0, "gui: handle bukan kontrol")
     kembalikan s
 selesai
@@ -313,14 +275,140 @@ ekspor fungsi hancurkan(k: *d.Keadaan, h: bulat)
         selesai
         # Awal grup (WS_GROUP) diwariskan ke kontrol berikutnya.
         var lanjutan = api.tetangga(s.natif, api.berikut)
-        jika gaya(s.natif) bit_dan 131072 != 0 dan lanjutan != 0 maka
-            SetWindowLongW(lanjutan, -16, bulat32(gaya(lanjutan) bit_atau 131072))
+        jika api.gaya(s.natif) bit_dan 131072 != 0 dan lanjutan != 0 maka
+            SetWindowLongW(lanjutan, -16, bulat32(api.gaya(lanjutan) bit_atau 131072))
         selesai
         bebaskan(api.rekaman_kontrol(s.natif), 1)
         api.lepas_rekaman(s.natif)
         api.hancurkan_native(s.natif)
     selesai
     d.hapus(k, h)
+selesai
+
+# ---- Tata, judul, font ----
+
+# Posisi dan ukuran logis kontrol.
+ekspor fungsi tata(k: *d.Keadaan, h: bulat, x: bulat, y: bulat, l: bulat, t: bulat)
+    var s = slot_kontrol(k, h)
+    var r = api.rekaman_jendela(d.natif_jendela(k, s.induk))
+    tidak_aman
+        var q = api.rekaman_kontrol(s.natif)
+        q.x = x
+        q.y = y
+        q.lebar = l
+        q.tinggi = t
+        var dpi = r.dpi
+        api.posisi(
+            s.natif,
+            api.piksel(x, dpi),
+            api.piksel(y, dpi),
+            api.piksel(l, dpi),
+            api.piksel(t, dpi),
+            20,
+        )
+    selesai
+selesai
+
+ekspor fungsi judul_atur(k: *d.Keadaan, j: bulat, isi: teks): boolan
+    var h = d.natif_jendela(k, j)
+    var w = lb.dari_teks(isi)
+    var ok = salah
+    tidak_aman
+        ok = SetWindowTextW(h, w.data) != 0
+    selesai
+    lb.lepas(w)
+    kembalikan ok
+selesai
+
+# Font lebar tetap untuk area teks; `salah` bila OS gagal.
+ekspor fungsi font_tetap(k: *d.Keadaan, h: bulat): boolan
+    var s = slot(k, h, d.gol_area)
+    kembalikan api.pakai_font_tetap(d.natif_jendela(k, s.induk), s.natif)
+selesai
+
+# ---- Kursor area teks ----
+
+# Memindai isi sampai satuan `batas` atau awal baris `baris` (0 = abaikan); hasil baris logis,
+# awal baris, akhir baris (tanpa CR LF), dan apakah baris ditemukan. Satuan UTF-16.
+rekaman Posisi
+    baris: bulat
+    awal: bulat
+    akhir: bulat
+    ada_baris: boolan
+selesai
+
+fungsi cari_posisi(h: bulat, batas: bulat, baris: bulat): Posisi
+    var n = 0
+    tidak_aman
+        n = bulat(GetWindowTextLengthW(h))
+    selesai
+    var w = lb.penyangga(n + 1)
+    var p = Posisi(baris: 1, awal: 0, akhir: n, ada_baris: salah)
+    tidak_aman
+        n = bulat(GetWindowTextW(h, w.data, bulat32(n + 1)))
+        p.akhir = n
+        var u = irisan(w.data, w.ukuran)
+        var i = 0
+        selama i < n lakukan
+            jika u[2 * i] == byte(10) dan u[2 * i + 1] == byte(0) maka
+                jika p.baris == baris atau (baris == 0 dan i >= batas) maka
+                    p.akhir = i
+                    jika i > p.awal dan u[2 * i - 2] == byte(13) maka
+                        p.akhir = i - 1
+                    selesai
+                    hentikan
+                selesai
+                p.baris = p.baris + 1
+                p.awal = i + 1
+            selesai
+            i = i + 1
+        selesai
+    selesai
+    p.ada_baris = p.baris == baris
+    lb.lepas(w)
+    kembalikan p
+selesai
+
+# Akhir seleksi (posisi kursor), satuan UTF-16.
+fungsi titik_kursor(h: bulat): bulat
+    var p = alokasi<taktanda32>(2)
+    var hasil = 0
+    tidak_aman
+        var b = penunjuk_ke<byte>(p)
+        # EM_GETSEL = 176.
+        api.kirim(h, 176, bulat_dari_penunjuk(b), bulat_dari_penunjuk(penunjuk_geser<byte>(b, 4)))
+        hasil = bulat(irisan(p, 2)[1])
+    selesai
+    bebaskan(p, 2)
+    kembalikan hasil
+selesai
+
+ekspor fungsi kursor_baris(k: *d.Keadaan, h: bulat): bulat
+    var s = slot(k, h, d.gol_area)
+    kembalikan cari_posisi(s.natif, titik_kursor(s.natif), 0).baris
+selesai
+
+ekspor fungsi kursor_kolom(k: *d.Keadaan, h: bulat): bulat
+    var s = slot(k, h, d.gol_area)
+    var c = titik_kursor(s.natif)
+    kembalikan c - cari_posisi(s.natif, c, 0).awal + 1
+selesai
+
+# `salah` bila `baris` atau `kolom` di luar isi; kursor tidak berubah.
+ekspor fungsi kursor_pindah(k: *d.Keadaan, h: bulat, baris: bulat, kolom: bulat): boolan
+    var s = slot(k, h, d.gol_area)
+    jika baris < 1 atau kolom < 1 maka
+        kembalikan salah
+    selesai
+    var p = cari_posisi(s.natif, 0, baris)
+    jika tidak p.ada_baris atau kolom > p.akhir - p.awal + 1 maka
+        kembalikan salah
+    selesai
+    var c = p.awal + kolom - 1
+    # EM_SETSEL = 177, EM_SCROLLCARET = 183.
+    api.kirim(s.natif, 177, c, c)
+    api.kirim(s.natif, 183, 0, 0)
+    kembalikan benar
 selesai
 
 # ---- Butir ----
@@ -400,6 +488,15 @@ ekspor fungsi butir_teks(k: *d.Keadaan, h: bulat, nomor: bulat): tk.TeksMilik
     kembalikan hasil
 selesai
 
+# `nomor` di luar 1..jumlah = `salah`.
+ekspor fungsi butir_hapus(k: *d.Keadaan, h: bulat, nomor: bulat): boolan
+    jika nomor < 1 atau nomor > butir_jumlah(k, h) maka
+        kembalikan salah
+    selesai
+    # LB_DELETESTRING = 386, CB_DELETESTRING = 324.
+    kembalikan pesan_butir(k, h, 386, 324, nomor - 1, 0) >= 0
+selesai
+
 # ---- Papan status ----
 
 # Satu per jendela, 1..16 bagian selebar 100 satuan logis; terakhir mengisi sisa. 0 bila gagal.
@@ -413,17 +510,7 @@ ekspor fungsi papan_status(k: *d.Keadaan, j: bulat, bagian: bulat): bulat
     jika lama != 0 atau bagian < 1 atau bagian > 16 maka
         kembalikan 0
     selesai
-    var icc = alokasi<taktanda32>(2)
-    var siap = salah
-    tidak_aman
-        var u = irisan(icc, 2)
-        # ICC_BAR_CLASSES = 4.
-        u[0] = 8
-        u[1] = 4
-        siap = InitCommonControlsEx(icc) != 0
-    selesai
-    bebaskan(icc, 2)
-    jika tidak siap maka
+    jika tidak api.siapkan_bar() maka
         kembalikan 0
     selesai
     var wk = lb.dari_teks("msctls_statusbar32")
