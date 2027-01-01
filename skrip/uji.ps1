@@ -18,5 +18,6 @@ New-Item -ItemType Directory -Force bangun | Out-Null
 & $alur bangun sumber/utama.alur --subsistem jendela --pustaka-standar $std --beku -o bangun/alur-ide.exe
 if ($LASTEXITCODE -ne 0) { throw "bangun gagal ($LASTEXITCODE)" }
 
+$env:ALUR = $alur
 & $alur uji sumber/uji_inti.alur --pustaka-standar $std
 if ($LASTEXITCODE -ne 0) { throw "uji gagal ($LASTEXITCODE)" }

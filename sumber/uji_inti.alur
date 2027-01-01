@@ -44,6 +44,31 @@ fungsi bukan_sumber(): boolan
     selesai
 selesai
 
+# Galat lur bangun ditulis ke stderr; wajib ikut tertangkap.
+fungsi galat_tertangkap(): boolan
+    var jalur = "bangun/uji_galat.alur"
+    var ok = salah
+    jika dokumen.tulis(jalur, "bukan program\n") galat _ maka
+        ok = salah
+    lainnya _
+        jika km.kompilasi(jalur, "bangun/uji_galat.exe") galat _ maka
+            ok = salah
+        lainnya h
+            ok = h.kode != 0 dan panjang(tk.lihat(h.keluaran)) > 0
+            tk.lepas(h.keluaran)
+        selesai
+    selesai
+    jika berkas.hapus(jalur) galat _ maka
+        ok = salah
+    lainnya _
+    selesai
+    kembalikan ok
+selesai
+
+uji "kompilasi: galat tertangkap"
+    pastikan(galat_tertangkap(), "stderr")
+selesai
+
 uji "keadaan: berubah"
     var k = kd.baru()
     pastikan(kd.berubah(&k, "") == salah dan kd.berubah(&k, "x"), "awal")

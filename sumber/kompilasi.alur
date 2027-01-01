@@ -27,7 +27,7 @@ ekspor fungsi jalur_program(sumber: teks): tk.TeksMilik!GalatKompilasi
 selesai
 
 fungsi tangkap(perintah: teks, argumen: []teks): pr.HasilProses!GalatKompilasi
-    jika pr.jalankan_tangkap(perintah, argumen) galat _ maka
+    jika pr.jalankan_tangkap_gabung(perintah, argumen) galat _ maka
         kembalikan GalatKompilasi.GagalJalan
     lainnya h
         kembalikan h

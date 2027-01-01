@@ -11,6 +11,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - CI Windows.
 - Menu Baru, Buka, Simpan, Keluar, Kompilasi, dan Jalankan.
 - Konfirmasi sebelum membuang perubahan.
+- Panel keluaran menampilkan galat kompilasi dan program (stderr).
 
 ## [0.0.0] - 2027-01-01
 
