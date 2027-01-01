@@ -1,2 +1,2 @@
-# alur-ide
+# Alur IDE
 Program contoh Alur.
