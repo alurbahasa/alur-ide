@@ -2,6 +2,11 @@
 impor gui.gui sebagai gui
 impor gui.peristiwa sebagai pr
 
+tetap tepi = 10
+tetap tinggi_keluaran = 130
+# Papan status menutupi dasar area klien.
+tetap tinggi_papan = 23
+
 ekspor rekaman Tampilan
     jendela: pr.Objek
     editor: pr.Objek
@@ -20,6 +25,20 @@ fungsi butir(a: gui.Aplikasi, m: pr.Objek, isi: teks): pr.Objek
     kembalikan b
 selesai
 
+# Satuan logis; editor mengambil sisa tinggi.
+ekspor fungsi atur(a: gui.Aplikasi, t: Tampilan)
+    var l = gui.lebar_klien(a, t.jendela) - 2 * tepi
+    var h = gui.tinggi_klien(a, t.jendela) - tinggi_papan - tinggi_keluaran - 3 * tepi
+    jika l < 0 maka
+        l = 0
+    selesai
+    jika h < 0 maka
+        h = 0
+    selesai
+    gui.tata(a, t.editor, tepi, tepi, l, h)
+    gui.tata(a, t.keluaran, tepi, h + 2 * tepi, l, tinggi_keluaran)
+selesai
+
 ekspor fungsi susun(a: gui.Aplikasi): Tampilan
     var j = tegas gui.jendela(a, "Alur IDE", 100, 100, 800, 600)
     var bar = tegas gui.menu_bar(a, j)
@@ -36,7 +55,7 @@ ekspor fungsi susun(a: gui.Aplikasi): Tampilan
     var keluaran = tegas gui.area_teks(a, j, "", 10, 360, 760, 130)
     var papan = tegas gui.papan_status(a, j, 1)
     gui.tahan_penutupan(a, j, benar)
-    kembalikan Tampilan(
+    var t = Tampilan(
         jendela: j,
         editor: editor,
         keluaran: keluaran,
@@ -48,4 +67,6 @@ ekspor fungsi susun(a: gui.Aplikasi): Tampilan
         kompilasi: kompilasi,
         jalankan: jalankan,
     )
+    atur(a, t)
+    kembalikan t
 selesai

@@ -15,6 +15,8 @@ fungsi utama()
         cocokkan p.jenis_peristiwa
             kasus pr.JenisPeristiwa.MenuDipilih maka
                 perintah.pilih(a, t, &k, p.sumber)
+            kasus pr.JenisPeristiwa.UkuranBerubah maka
+                tata.atur(a, t)
             kasus pr.JenisPeristiwa.Ditutup maka
                 perintah.tutup(a, t, &k)
             kasus _ maka
