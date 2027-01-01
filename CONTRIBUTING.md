@@ -27,6 +27,7 @@ Paket pihak lain disalin ke `sumber/vendor/` dengan `alur vendor`, dikunci di `s
 
 - Satu versi SemVer di `alur.paket`.
 - Target minimum: Windows 10 versi 1703.
+- Tag `v<versi>` menjalankan `rilis.yml`: zip Windows dan SHA-256 ke Release.
 
 ## CI dan uji
 

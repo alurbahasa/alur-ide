@@ -1,0 +1,53 @@
+name: rilis
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tag yang sudah ada, mis. v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: bangun alur dari main
+        shell: powershell
+        run: .\skrip\siapkan.ps1 -Kerja "$env:RUNNER_TEMP\kerja"
+      - name: bangun dan uji
+        shell: powershell
+        run: .\skrip\uji.ps1 -Kerja "$env:RUNNER_TEMP\kerja"
+      - name: kemas dan unggah
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versi = $env:TAG.Substring(1)
+          if (-not (Select-String -Path sumber\alur.paket -SimpleMatch "versi = `"$versi`"" -Quiet)) { throw "tag tidak cocok dengan alur.paket: $env:TAG" }
+          $nama = "alur-ide-windows-x86_64-$versi"
+          New-Item -ItemType Directory $nama | Out-Null
+          Copy-Item bangun\alur-ide.exe, README.md, LICENSE $nama
+          Compress-Archive $nama "$nama.zip"
+          $sha = (Get-FileHash "$nama.zip" -Algorithm SHA256).Hash.ToLower()
+          Set-Content "$nama.zip.sha256" "$sha  $nama.zip" -Encoding ascii
+          if (-not (gh release list --json tagName --jq '.[].tagName' | Select-String -SimpleMatch -Quiet $env:TAG)) {
+              $opsi = @(); if ($versi.Contains('-')) { $opsi += '--prerelease' }
+              gh release create $env:TAG --verify-tag --title $versi --notes 'Rincian: CHANGELOG.md.' @opsi
+              if ($LASTEXITCODE -ne 0) { throw 'buat rilis gagal' }
+          }
+          gh release upload $env:TAG "$nama.zip" "$nama.zip.sha256" --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'unggah gagal' }

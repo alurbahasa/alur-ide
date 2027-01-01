@@ -4,6 +4,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ## [Unreleased]
 
+### Added
+
+- Unduhan Windows siap pakai di halaman Release.
+
 ## [0.1.0-rc.1] - 2027-01-02
 
 ### Added
