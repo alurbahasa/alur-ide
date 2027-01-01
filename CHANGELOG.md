@@ -7,3 +7,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 ### Added
 
 - Dokumen awal proyek.
+- Kerangka aplikasi: jendela editor, panel keluaran, papan status.
+- CI Windows.

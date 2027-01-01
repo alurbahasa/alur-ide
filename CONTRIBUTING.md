@@ -14,6 +14,15 @@
 - Satu konsep satu modul dan satu lapisan; ketergantungan hanya ke bawah.
 - Skrip: `ps1` untuk Windows, `sh` untuk Linux.
 
+## Membangun
+
+```
+.\skrip\siapkan.ps1
+.\skrip\uji.ps1
+```
+
+Paket pihak lain disalin ke `sumber/vendor/` dengan `alur vendor`, dikunci di `sumber/alur.kunci`.
+
 ## Versi dan rilis
 
 - Satu versi SemVer di `alur.paket`.

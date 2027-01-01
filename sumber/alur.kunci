@@ -1,0 +1,5 @@
+versi = 1
+
+[[paket]]
+jalur = "vendor/gui"
+hash = "h1:egrNeJJF+lp+2iqVIZSduPy70riUPp85AKxAMi9PgQU="

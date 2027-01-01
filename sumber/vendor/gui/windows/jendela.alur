@@ -1,0 +1,574 @@
+# Jendela tingkat atas, prosedur pesan, pompa, DPI, dan pewaktu.
+impor dasar sebagai d
+impor windows.api sebagai api
+impor windows.lebar sebagai lb
+impor opsi
+impor peristiwa sebagai pr ambil Objek
+
+# WNDCLASSEXW.
+rekaman KelasJendela
+    ukuran: taktanda32
+    gaya: taktanda32
+    proc: *byte
+    ekstra_kelas: bulat32
+    ekstra_jendela: bulat32
+    inst: bulat
+    ikon: bulat
+    kursor: bulat
+    latar: bulat
+    menu: bulat
+    nama: *byte
+    ikon_kecil: bulat
+selesai
+
+# MSG.
+rekaman Pesan
+    jendela: bulat
+    pesan: taktanda32
+    w: bulat
+    l: bulat
+    waktu: taktanda32
+    x: bulat32
+    y: bulat32
+selesai
+
+tetap kelas_jendela = "AlurWindow"
+
+luar "kernel32.dll"
+    fungsi GetLastError(): taktanda32
+selesai
+
+luar "user32.dll"
+    fungsi SetProcessDpiAwarenessContext(konteks: bulat): bulat32
+    fungsi RegisterClassExW(kelas: *KelasJendela): taktanda32
+    fungsi LoadCursorW(inst: bulat, nama: bulat): bulat
+    fungsi DefWindowProcW(h: bulat, m: taktanda32, w: bulat, l: bulat): bulat
+    fungsi UpdateWindow(h: bulat): bulat32
+    fungsi PostMessageW(h: bulat, m: taktanda32, w: bulat, l: bulat): bulat32
+    fungsi GetMessageW(msg: *Pesan, h: bulat, a: taktanda32, b: taktanda32): bulat32
+    fungsi TranslateMessage(msg: *Pesan): bulat32
+    fungsi DispatchMessageW(msg: *Pesan): bulat
+    fungsi IsDialogMessageW(h: bulat, msg: *Pesan): bulat32
+    fungsi TranslateAcceleratorW(h: bulat, tabel: bulat, msg: *Pesan): bulat32
+    fungsi GetAncestor(h: bulat, bendera: taktanda32): bulat
+    fungsi GetKeyState(kunci: bulat32): taktanda32
+    fungsi SetFocus(h: bulat): bulat
+    fungsi GetNextDlgTabItem(dlg: bulat, ctl: bulat, mundur: bulat32): bulat
+    fungsi GetDpiForSystem(): taktanda32
+    fungsi GetDpiForWindow(h: bulat): taktanda32
+    fungsi SystemParametersInfoForDpi(
+        aksi: taktanda32,
+        param: taktanda32,
+        data: *byte,
+        bendera: taktanda32,
+        dpi: taktanda32,
+    ): bulat32
+    fungsi GetSysColor(i: bulat32): taktanda32
+    fungsi GetSysColorBrush(i: bulat32): bulat
+    fungsi IsWindowEnabled(h: bulat): bulat32
+    fungsi GetClientRect(h: bulat, r: *api.Kotak): bulat32
+    fungsi SetWindowPos(
+        h: bulat,
+        sesudah: bulat,
+        x: bulat32,
+        y: bulat32,
+        l: bulat32,
+        t: bulat32,
+        bendera: taktanda32,
+    ): bulat32
+    fungsi SetTimer(h: bulat, id: bulat, ms: taktanda32, proc: bulat): bulat
+    fungsi KillTimer(h: bulat, id: bulat): bulat32
+selesai
+
+luar "gdi32.dll"
+    fungsi CreateFontIndirectW(lf: *byte): bulat
+    fungsi DeleteObject(o: bulat): bulat32
+    fungsi SetBkColor(dc: bulat, c: taktanda32): taktanda32
+    fungsi SetTextColor(dc: bulat, c: taktanda32): taktanda32
+selesai
+
+# ---- Aplikasi ----
+
+# Menyetel DPI PerMonitorV2, mendaftarkan kelas jendela, dan membuat keadaan.
+ekspor fungsi baru(): opsi.Opsi<*d.Keadaan>
+    tidak_aman
+        # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4; gagal bila sudah disetel.
+        SetProcessDpiAwarenessContext(-4)
+    selesai
+    jika tidak daftar_kelas() maka
+        kembalikan opsi.Opsi.Tidak
+    selesai
+    kembalikan opsi.Opsi.Ada(d.baru())
+selesai
+
+# Menghancurkan semua jendela dan membebaskan keadaan.
+ekspor fungsi lepas(k: *d.Keadaan)
+    selama d.jendela_pertama(k) != 0 lakukan
+        hancurkan(k, d.jendela_pertama(k))
+    selesai
+    d.lepas(k)
+selesai
+
+fungsi daftar_kelas(): boolan
+    var nama = lb.dari_teks(kelas_jendela)
+    var ok = salah
+    tidak_aman
+        var kelas = KelasJendela(
+            ukuran: 80,
+            gaya: 0,
+            proc: alamat_sistem(prosedur),
+            ekstra_kelas: 0,
+            ekstra_jendela: 0,
+            inst: api.instans(),
+            ikon: 0,
+            # IDC_ARROW = 32512; latar COLOR_WINDOW + 1.
+            kursor: LoadCursorW(0, 32512),
+            latar: 6,
+            menu: 0,
+            nama: nama.data,
+            ikon_kecil: 0,
+        )
+        # ERROR_CLASS_ALREADY_EXISTS = 1410. Windows menyalin nama kelas.
+        ok = RegisterClassExW(&kelas) != 0 atau GetLastError() == 1410
+    selesai
+    lb.lepas(nama)
+    kembalikan ok
+selesai
+
+# ---- Jendela ----
+
+# Jendela tersembunyi; ukuran luar dalam satuan logis 96 DPI. 0 bila OS gagal.
+ekspor fungsi jendela(k: *d.Keadaan, judul: teks, x: bulat, y: bulat, l: bulat, t: bulat): bulat
+    var kelas = lb.dari_teks(kelas_jendela)
+    var w = lb.dari_teks(judul)
+    var dpi = 0
+    tidak_aman
+        dpi = bulat(GetDpiForSystem())
+    selesai
+    # WS_OVERLAPPEDWINDOW = 13565952.
+    var h = api.buat_native(
+        0,
+        kelas.data,
+        w.data,
+        13565952,
+        api.piksel(x, dpi),
+        api.piksel(y, dpi),
+        api.piksel(l, dpi),
+        api.piksel(t, dpi),
+        0,
+        0,
+    )
+    lb.lepas(w)
+    lb.lepas(kelas)
+    jika h == 0 maka
+        kembalikan 0
+    selesai
+    var pegangan = d.daftarkan(k, h, 0, d.JenisObjek.Jendela)
+    tidak_aman
+        var r = alokasi<api.RekamanJendela>(1)
+        r.keadaan = penunjuk_ke<byte>(k)
+        r.pegangan = pegangan
+        r.dpi = dpi
+        r.font = font_pesan(dpi)
+        r.lebar = l
+        r.tinggi = t
+        api.pasang_rekaman(h, penunjuk_ke<byte>(r))
+        # Monitor tempat jendela muncul bisa ber-DPI lain daripada sistem.
+        var dpi_jendela = bulat(GetDpiForWindow(h))
+        jika dpi_jendela != 0 dan dpi_jendela != dpi maka
+            terapkan_dpi(h, dpi_jendela, 0)
+        selesai
+    selesai
+    kembalikan pegangan
+selesai
+
+ekspor fungsi tampilkan(k: *d.Keadaan, j: bulat)
+    var h = d.natif_jendela(k, j)
+    api.tampil(h, benar)
+    tidak_aman
+        UpdateWindow(h)
+    selesai
+selesai
+
+ekspor fungsi sembunyikan(k: *d.Keadaan, j: bulat)
+    api.tampil(d.natif_jendela(k, j), salah)
+selesai
+
+# Tanpa peristiwa `Ditutup`.
+ekspor fungsi hancurkan(k: *d.Keadaan, j: bulat)
+    api.hancurkan_native(d.natif_jendela(k, j))
+selesai
+
+# Sisi area klien dalam satuan logis.
+fungsi sisi_klien(k: *d.Keadaan, j: bulat, mendatar: boolan): bulat
+    var h = d.natif_jendela(k, j)
+    var kotak = api.Kotak(kiri: 0, atas: 0, kanan: 0, bawah: 0)
+    var dpi = 0
+    tidak_aman
+        dpi = api.rekaman_jendela(h).dpi
+        jika GetClientRect(h, &kotak) == 0 maka
+            kembalikan 0
+        selesai
+    selesai
+    var n = bulat(kotak.bawah)
+    jika mendatar maka
+        n = bulat(kotak.kanan)
+    selesai
+    kembalikan d.logis(n, dpi)
+selesai
+
+ekspor fungsi lebar_klien(k: *d.Keadaan, j: bulat): bulat
+    kembalikan sisi_klien(k, j, benar)
+selesai
+
+ekspor fungsi tinggi_klien(k: *d.Keadaan, j: bulat): bulat
+    kembalikan sisi_klien(k, j, salah)
+selesai
+
+# ---- Pewaktu ----
+
+# Id pewaktu native = handle. 0 bila OS gagal.
+ekspor fungsi pewaktu(k: *d.Keadaan, j: bulat, ms: bulat): bulat
+    var h = d.natif_jendela(k, j)
+    jika ms < 10 atau ms > 86400000 maka
+        kembalikan 0
+    selesai
+    var p = d.daftarkan(k, 0, j, d.JenisObjek.Pewaktu)
+    var ok = 0
+    tidak_aman
+        ok = SetTimer(h, p, taktanda32(ms), 0)
+    selesai
+    jika ok == 0 maka
+        d.hapus(k, p)
+        kembalikan 0
+    selesai
+    kembalikan p
+selesai
+
+ekspor fungsi pewaktu_henti(k: *d.Keadaan, p: bulat)
+    var s = opsi.buka(d.cari(k, p))
+    var h = d.natif_jendela(k, s.induk)
+    tidak_aman
+        KillTimer(h, p)
+    selesai
+    d.hapus(k, p)
+selesai
+
+# ---- DPI ----
+
+# Font pesan sistem (`lfMessageFont`, offset 408 dari NONCLIENTMETRICSW 504 byte); 0 bila gagal.
+fungsi font_pesan(dpi: bulat): bulat
+    var m = alokasi<byte>(504)
+    var font = 0
+    tidak_aman
+        var ukuran = irisan(penunjuk_ke<bulat32>(m), 1)
+        ukuran[0] = 504
+        # SPI_GETNONCLIENTMETRICS = 41.
+        jika SystemParametersInfoForDpi(41, 504, m, 0, taktanda32(dpi)) != 0 maka
+            font = CreateFontIndirectW(penunjuk_geser<byte>(m, 408))
+        selesai
+    selesai
+    bebaskan(m, 504)
+    kembalikan font
+selesai
+
+# Lebar logis tiap bagian papan status dipulihkan dari tepi lama, lalu diskalakan.
+fungsi papan_dpi(papan: bulat, lama: bulat, baru_dpi: bulat)
+    tidak_aman
+        var n = api.jumlah_tepi(papan)
+        jika n < 1 maka
+            kembalikan
+        selesai
+        var p = alokasi<bulat32>(n)
+        api.ambil_tepi(papan, p, n)
+        var tepi = irisan(p, n)
+        var sebelum = 0
+        var kanan = 0
+        untuk i dalam 0 .. n - 1 lakukan
+            var e = bulat(tepi[i])
+            kanan = kanan + d.skala(d.logis(e - sebelum, lama), baru_dpi)
+            tepi[i] = bulat32(kanan)
+            sebelum = e
+        selesai
+        tepi[n - 1] = -1
+        api.pasang_tepi(papan, p, n)
+        bebaskan(p, n)
+    selesai
+selesai
+
+# `saran` = RECT dari WM_DPICHANGED, atau 0: ukuran dihitung dari ukuran logis.
+fungsi terapkan_dpi(h: bulat, dpi: bulat, saran: bulat)
+    jika tidak api.berekaman(h) atau dpi < 1 maka
+        kembalikan
+    selesai
+    tidak_aman
+        var r = api.rekaman_jendela(h)
+        var dpi_lama = r.dpi
+        var font_lama = r.font
+        r.dpi = dpi
+        r.font = font_pesan(dpi)
+        # SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 16.
+        jika saran != 0 maka
+            var s = irisan(penunjuk_ke<api.Kotak>(penunjuk_dari_bulat(saran)), 1)[0]
+            SetWindowPos(h, 0, s.kiri, s.atas, s.kanan - s.kiri, s.bawah - s.atas, 20)
+        lainnya
+            jika r.lebar > 0 dan r.tinggi > 0 maka
+                SetWindowPos(h, 0, 0, 0, api.piksel(r.lebar, dpi), api.piksel(r.tinggi, dpi), 22)
+            selesai
+        selesai
+        var c = api.tetangga(h, api.anak)
+        selama c != 0 lakukan
+            jika c == r.papan maka
+                papan_dpi(c, dpi_lama, dpi)
+            lainnya jika api.berekaman(c) maka
+                var q = api.rekaman_kontrol(c)
+                SetWindowPos(
+                    c,
+                    0,
+                    api.piksel(q.x, dpi),
+                    api.piksel(q.y, dpi),
+                    api.piksel(q.lebar, dpi),
+                    api.piksel(q.tinggi, dpi),
+                    20,
+                )
+            selesai
+            api.pasang_font(c, r.font)
+            c = api.tetangga(c, api.berikut)
+        selesai
+        jika font_lama != 0 maka
+            DeleteObject(font_lama)
+        selesai
+    selesai
+selesai
+
+# ---- Prosedur pesan ----
+
+fungsi antre(k: *d.Keadaan, jenis_peristiwa: pr.JenisPeristiwa, sumber: bulat)
+    jika sumber != 0 maka
+        d.antre(k, pr.Peristiwa(jenis_peristiwa: jenis_peristiwa, sumber: Objek(sumber)))
+    selesai
+selesai
+
+# WM_COMMAND; `benar` bila pesan sudah diurus.
+fungsi perintah(k: *d.Keadaan, h: bulat, w: bulat, l: bulat): boolan
+    var id = w bit_dan 65535
+    var kode = (w geser_kanan 16) bit_dan 65535
+    jika l == 0 maka
+        # Kode 0 dari menu, 1 dari akselerator.
+        var butir = 0
+        jika kode <= 1 maka
+            butir = d.handle_dari(k, id, benar)
+        selesai
+        jika butir != 0 maka
+            antre(k, pr.JenisPeristiwa.MenuDipilih, butir)
+            kembalikan benar
+        selesai
+        # IDCANCEL = 2 (Esc): tutup jendela.
+        jika id == 2 dan kode == 0 maka
+            tidak_aman
+                PostMessageW(h, 16, 0, 0)
+            selesai
+            kembalikan benar
+        selesai
+        kembalikan salah
+    selesai
+    var sumber = d.handle_dari(k, l, salah)
+    jika sumber == 0 maka
+        kembalikan salah
+    selesai
+    var jenis_objek = opsi.buka(d.cari(k, sumber)).jenis_objek
+    # BN_CLICKED = 0; LBN_SELCHANGE = CBN_SELCHANGE = 1.
+    cocokkan jenis_objek
+        kasus d.JenisObjek.Tombol maka
+            jika kode == 0 maka
+                antre(k, pr.JenisPeristiwa.Diklik, sumber)
+                kembalikan benar
+            selesai
+        kasus d.JenisObjek.KotakCentang maka
+            jika kode == 0 maka
+                antre(k, pr.JenisPeristiwa.NilaiBerubah, sumber)
+                kembalikan benar
+            selesai
+        kasus d.JenisObjek.Pilihan maka
+            jika kode == 0 maka
+                antre(k, pr.JenisPeristiwa.NilaiBerubah, sumber)
+                kembalikan benar
+            selesai
+        kasus d.JenisObjek.DaftarButir maka
+            jika kode == 1 maka
+                antre(k, pr.JenisPeristiwa.ButirBerubah, sumber)
+                kembalikan benar
+            selesai
+        kasus d.JenisObjek.Kombo maka
+            jika kode == 1 maka
+                antre(k, pr.JenisPeristiwa.ButirBerubah, sumber)
+                kembalikan benar
+            selesai
+        kasus _ maka
+            kembalikan salah
+    selesai
+    kembalikan salah
+selesai
+
+# WM_DESTROY: membebaskan semua milik jendela.
+fungsi bersihkan(h: bulat)
+    tidak_aman
+        var r = api.rekaman_jendela(h)
+        var k = penunjuk_ke<d.Keadaan>(r.keadaan)
+        var c = api.tetangga(h, api.anak)
+        selama c != 0 lakukan
+            jika c != r.papan dan api.berekaman(c) maka
+                bebaskan(
+                    api.rekaman_kontrol(c),
+                    1,
+                )
+                api.lepas_rekaman(c)
+            selesai
+            c = api.tetangga(c, api.berikut)
+        selesai
+        d.hapus(k, r.pegangan)
+        jika r.font != 0 maka
+            DeleteObject(r.font)
+        selesai
+        jika r.akselerator != 0 maka
+            api.hancurkan_akselerator(r.akselerator)
+        selesai
+        api.lepas_rekaman(h)
+        bebaskan(r, 1)
+    selesai
+selesai
+
+luar fungsi prosedur(h: bulat, m: bulat32, w: bulat, l: bulat): bulat
+    tidak_aman
+        jika tidak api.berekaman(h) maka
+            kembalikan DefWindowProcW(h, taktanda32(m), w, l)
+        selesai
+        var r = api.rekaman_jendela(h)
+        var k = penunjuk_ke<d.Keadaan>(r.keadaan)
+        var pesan = bulat(m)
+        # WM_COMMAND = 273.
+        jika pesan == 273 maka
+            jika perintah(k, h, w, l) maka
+                kembalikan 0
+            selesai
+            # WM_CTLCOLORSTATIC = 312: latar teks mengikuti COLOR_WINDOW (5).
+        lainnya jika pesan == 312 maka
+            SetBkColor(w, GetSysColor(5))
+            jika IsWindowEnabled(l) != 0 maka
+                SetTextColor(w, GetSysColor(8))
+            lainnya
+                SetTextColor(w, GetSysColor(17))
+            selesai
+            kembalikan GetSysColorBrush(5)
+            # DM_GETDEFID = 1024; DC_HASDEFID = 0x534B.
+        lainnya jika pesan == 1024 maka
+            jika r.id_bawaan != 0 maka
+                kembalikan 1397424128 + r.id_bawaan
+            selesai
+            kembalikan 0
+            # WM_TIMER = 275.
+        lainnya jika pesan == 275 maka
+            jika opsi.punya(d.cari(k, w)) maka
+                antre(k, pr.JenisPeristiwa.Detak, w)
+            selesai
+            kembalikan 0
+            # WM_DPICHANGED = 736.
+        lainnya jika pesan == 736 maka
+            terapkan_dpi(h, w bit_dan 65535, l)
+            kembalikan 0
+            # WM_SIZE = 5; papan status tidak menata dirinya sendiri.
+        lainnya jika pesan == 5 maka
+            jika r.papan != 0 maka
+                api.tata_papan(r.papan)
+            selesai
+            antre(k, pr.JenisPeristiwa.UkuranBerubah, r.pegangan)
+            kembalikan 0
+            # WM_CLOSE = 16.
+        lainnya jika pesan == 16 maka
+            antre(k, pr.JenisPeristiwa.Ditutup, r.pegangan)
+            api.hancurkan_native(h)
+            kembalikan 0
+            # WM_DESTROY = 2.
+        lainnya jika pesan == 2 maka
+            bersihkan(h)
+            kembalikan 0
+        selesai
+        kembalikan DefWindowProcW(h, taktanda32(m), w, l)
+    selesai
+selesai
+
+# ---- Pompa ----
+
+fungsi ditekan(kunci: bulat): boolan
+    tidak_aman
+        kembalikan GetKeyState(bulat32(kunci)) bit_dan 32768 != 0
+    selesai
+selesai
+
+# Akselerator, Tab keluar dari area teks, lalu navigasi dialog.
+fungsi diurus_dialog(msg: *Pesan): boolan
+    tidak_aman
+        var m = irisan(msg, 1)[0]
+        jika m.jendela == 0 maka
+            kembalikan salah
+        selesai
+        # GA_ROOT = 2.
+        var akar = GetAncestor(m.jendela, 2)
+        jika akar == 0 maka
+            kembalikan salah
+        selesai
+        jika api.berekaman(akar) maka
+            var akselerator = api.rekaman_jendela(akar).akselerator
+            jika akselerator != 0 dan TranslateAcceleratorW(akar, akselerator, msg) != 0 maka
+                kembalikan benar
+            selesai
+        selesai
+        # WM_KEYDOWN = 256, VK_TAB = 9, VK_CONTROL = 17, VK_SHIFT = 16.
+        jika m.pesan == 256 dan m.w == 9 dan tidak ditekan(17) maka
+            # WM_GETDLGCODE = 135; DLGC_WANTTAB = 2.
+            jika api.kirim(m.jendela, 135, 0, 0) bit_dan 2 != 0 maka
+                var mundur = bulat32(0)
+                jika ditekan(16) maka
+                    mundur = 1
+                selesai
+                SetFocus(GetNextDlgTabItem(akar, m.jendela, mundur))
+                kembalikan benar
+            selesai
+        selesai
+        # Pesan sistem (Alt, 260..263) tidak lewat IsDialogMessage agar mnemonic menu bekerja.
+        jika m.pesan >= 260 dan m.pesan <= 263 maka
+            kembalikan salah
+        selesai
+        kembalikan IsDialogMessageW(akar, msg) != 0
+    selesai
+selesai
+
+fungsi pompa()
+    var msg = alokasi<Pesan>(1)
+    tidak_aman
+        pastikan(GetMessageW(msg, 0, 0, 0) >= 0, "gui: pompa pesan gagal")
+        jika tidak diurus_dialog(msg) maka
+            TranslateMessage(msg)
+            DispatchMessageW(msg)
+        selesai
+    selesai
+    bebaskan(msg, 1)
+selesai
+
+# Peristiwa berikutnya; tanpa jendela dan antrean kosong: `Ditutup` bersumber 0.
+ekspor fungsi tunggu(k: *d.Keadaan): pr.Peristiwa
+    selama benar lakukan
+        cocokkan d.ambil_peristiwa(k)
+            kasus opsi.Opsi.Ada(p) maka
+                kembalikan p
+            kasus opsi.Opsi.Tidak maka
+                jika d.jendela_pertama(k) == 0 maka
+                    kembalikan pr.Peristiwa(
+                        jenis_peristiwa: pr.JenisPeristiwa.Ditutup,
+                        sumber: Objek(0),
+                    )
+                selesai
+                pompa()
+        selesai
+    selesai
+selesai

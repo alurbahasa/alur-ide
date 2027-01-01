@@ -1,0 +1,13 @@
+# M6: lingkaran peristiwa.
+impor gui.gui sebagai gui
+impor tata
+
+fungsi utama()
+    var a = tegas gui.baru()
+    var t = tata.susun(a)
+    gui.tampilkan(a, t.jendela)
+    selama gui.aktif(a, t.jendela) lakukan
+        var _p = gui.tunggu(a)
+    selesai
+    gui.lepas(a)
+selesai

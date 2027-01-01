@@ -1,0 +1,218 @@
+# Tipe, rekaman, dan fungsi Win32 yang dipakai bersama modul `windows`.
+impor dasar sebagai d
+
+# GetWindow.
+ekspor tetap terakhir = 1
+ekspor tetap berikut = 2
+ekspor tetap sebelum = 3
+ekspor tetap anak = 5
+
+luar "kernel32.dll"
+    fungsi GetModuleHandleW(nama: bulat): bulat
+selesai
+
+luar "user32.dll"
+    fungsi SetWindowLongPtrW(h: bulat, indeks: bulat32, nilai: bulat): bulat
+    fungsi GetWindowLongPtrW(h: bulat, indeks: bulat32): bulat
+    fungsi CreateWindowExW(
+        gaya_ex: taktanda32,
+        kelas: *byte,
+        judul: *byte,
+        gaya: taktanda32,
+        x: bulat32,
+        y: bulat32,
+        l: bulat32,
+        t: bulat32,
+        induk: bulat,
+        menu: bulat,
+        inst: bulat,
+        param: bulat,
+    ): bulat
+    fungsi SendMessageW(h: bulat, m: taktanda32, w: bulat, l: bulat): bulat
+    fungsi GetWindow(h: bulat, cmd: taktanda32): bulat
+    fungsi ShowWindow(h: bulat, cmd: bulat32): bulat32
+    fungsi DestroyWindow(h: bulat): bulat32
+    fungsi DestroyAcceleratorTable(tabel: bulat): bulat32
+selesai
+
+# RECT.
+ekspor rekaman Kotak
+    kiri: bulat32
+    atas: bulat32
+    kanan: bulat32
+    bawah: bulat32
+selesai
+
+# Rekaman milik jendela, ditunjuk `GWLP_USERDATA`. `lebar` dan `tinggi` logis.
+ekspor rekaman RekamanJendela
+    keadaan: *byte
+    pegangan: bulat
+    dpi: bulat
+    font: bulat
+    lebar: bulat
+    tinggi: bulat
+    papan: bulat
+    id_bawaan: bulat
+    akselerator: bulat
+    kontrol_dibuat: bulat
+selesai
+
+# Rect logis kontrol, ditunjuk `GWLP_USERDATA`; dilepas jendela induk.
+ekspor rekaman RekamanKontrol
+    x: bulat
+    y: bulat
+    lebar: bulat
+    tinggi: bulat
+selesai
+
+# ---- Jendela native ----
+
+ekspor fungsi instans(): bulat
+    tidak_aman
+        kembalikan GetModuleHandleW(0)
+    selesai
+selesai
+
+# 0 bila OS gagal.
+ekspor fungsi buat_native(
+    gaya_ex: bulat,
+    kelas: *byte,
+    judul: *byte,
+    gaya: bulat,
+    x: bulat32,
+    y: bulat32,
+    l: bulat32,
+    t: bulat32,
+    induk: bulat,
+    id: bulat,
+): bulat
+    var inst = instans()
+    tidak_aman
+        kembalikan CreateWindowExW(
+            taktanda32(gaya_ex),
+            kelas,
+            judul,
+            taktanda32(gaya),
+            x,
+            y,
+            l,
+            t,
+            induk,
+            id,
+            inst,
+            0,
+        )
+    selesai
+selesai
+
+ekspor fungsi kirim(h: bulat, pesan: bulat, w: bulat, l: bulat): bulat
+    tidak_aman
+        kembalikan SendMessageW(h, taktanda32(pesan), w, l)
+    selesai
+selesai
+
+# `arah`: `terakhir`, `berikut`, `sebelum`, atau `anak`; 0 bila tidak ada.
+ekspor fungsi tetangga(h: bulat, arah: bulat): bulat
+    tidak_aman
+        kembalikan GetWindow(h, taktanda32(arah))
+    selesai
+selesai
+
+ekspor fungsi tampil(h: bulat, terlihat: boolan)
+    # SW_HIDE = 0, SW_SHOW = 5.
+    var cmd = 0
+    jika terlihat maka
+        cmd = 5
+    selesai
+    tidak_aman
+        ShowWindow(h, bulat32(cmd))
+    selesai
+selesai
+
+ekspor fungsi hancurkan_native(h: bulat)
+    tidak_aman
+        DestroyWindow(h)
+    selesai
+selesai
+
+ekspor fungsi hancurkan_akselerator(tabel: bulat)
+    tidak_aman
+        DestroyAcceleratorTable(tabel)
+    selesai
+selesai
+
+ekspor fungsi pasang_font(h: bulat, font: bulat)
+    jika font != 0 maka
+        # WM_SETFONT = 48.
+        kirim(h, 48, font, 1)
+    selesai
+selesai
+
+# ---- Papan status ----
+
+# Papan status tidak menata dirinya sendiri (WM_SIZE = 5).
+ekspor fungsi tata_papan(h: bulat)
+    kirim(h, 5, 0, 0)
+selesai
+
+# SB_GETPARTS = 1030.
+ekspor fungsi jumlah_tepi(h: bulat): bulat
+    kembalikan kirim(h, 1030, 0, 0)
+selesai
+
+ekspor fungsi ambil_tepi(h: bulat, tepi: *bulat32, n: bulat)
+    tidak_aman
+        kirim(h, 1030, n, bulat_dari_penunjuk(penunjuk_ke<byte>(tepi)))
+    selesai
+selesai
+
+# SB_SETPARTS = 1028.
+ekspor fungsi pasang_tepi(h: bulat, tepi: *bulat32, n: bulat): boolan
+    var ok = salah
+    tidak_aman
+        ok = kirim(h, 1028, n, bulat_dari_penunjuk(penunjuk_ke<byte>(tepi))) != 0
+    selesai
+    tata_papan(h)
+    kembalikan ok
+selesai
+
+# ---- Rekaman ----
+
+# GWLP_USERDATA = -21.
+ekspor fungsi berekaman(h: bulat): boolan
+    tidak_aman
+        kembalikan GetWindowLongPtrW(h, -21) != 0
+    selesai
+selesai
+
+ekspor fungsi pasang_rekaman(h: bulat, rekaman_baru: *byte)
+    tidak_aman
+        SetWindowLongPtrW(h, -21, bulat_dari_penunjuk(rekaman_baru))
+    selesai
+selesai
+
+ekspor fungsi lepas_rekaman(h: bulat)
+    tidak_aman
+        SetWindowLongPtrW(h, -21, 0)
+    selesai
+selesai
+
+ekspor fungsi rekaman_jendela(h: bulat): *RekamanJendela
+    tidak_aman
+        kembalikan penunjuk_ke<RekamanJendela>(penunjuk_dari_bulat(GetWindowLongPtrW(h, -21)))
+    selesai
+selesai
+
+ekspor fungsi rekaman_kontrol(h: bulat): *RekamanKontrol
+    tidak_aman
+        kembalikan penunjuk_ke<RekamanKontrol>(penunjuk_dari_bulat(GetWindowLongPtrW(h, -21)))
+    selesai
+selesai
+
+# Satuan logis ke piksel; CW_USEDEFAULT tidak diskalakan.
+ekspor fungsi piksel(n: bulat, dpi: bulat): bulat32
+    jika n == -2147483648 maka
+        kembalikan bulat32(n)
+    selesai
+    kembalikan bulat32(d.skala(n, dpi))
+selesai

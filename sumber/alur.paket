@@ -1,0 +1,11 @@
+edisi_manifes = 1
+
+[paket]
+nama = "alur_ide"
+versi = "0.1.0"
+
+[dependensi]
+gui = { jalur = "vendor/gui" }
+
+[aplikasi]
+manifes_windows = "aplikasi.manifest"

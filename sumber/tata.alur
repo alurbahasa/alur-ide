@@ -1,0 +1,18 @@
+# M4: jendela, kontrol, tata letak.
+impor gui.gui sebagai gui
+impor gui.peristiwa sebagai pr
+
+ekspor rekaman Tampilan
+    jendela: pr.Objek
+    editor: pr.Objek
+    keluaran: pr.Objek
+    papan: pr.Objek
+selesai
+
+ekspor fungsi susun(a: gui.Aplikasi): Tampilan
+    var j = tegas gui.jendela(a, "Alur IDE", 100, 100, 800, 600)
+    var editor = tegas gui.area_teks(a, j, "", 10, 10, 760, 360)
+    var keluaran = tegas gui.area_teks(a, j, "", 10, 380, 760, 130)
+    var papan = tegas gui.papan_status(a, j, 1)
+    kembalikan Tampilan(jendela: j, editor: editor, keluaran: keluaran, papan: papan)
+selesai
