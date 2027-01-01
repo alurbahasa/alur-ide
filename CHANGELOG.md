@@ -9,3 +9,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - Dokumen awal proyek.
 - Kerangka aplikasi: jendela editor, panel keluaran, papan status.
 - CI Windows.
+
+## [0.0.0] - 2027-01-01
+
+- Bismillah.
