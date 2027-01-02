@@ -15,9 +15,11 @@ ekspor rekaman Tampilan
     baru: pr.Objek
     buka: pr.Objek
     simpan: pr.Objek
+    simpan_sebagai: pr.Objek
     keluar: pr.Objek
     kompilasi: pr.Objek
     jalankan: pr.Objek
+    tentang: pr.Objek
 selesai
 
 fungsi butir(a: gui.Aplikasi, m: pr.Objek, isi: teks): pr.Objek
@@ -46,11 +48,14 @@ ekspor fungsi susun(a: gui.Aplikasi): Tampilan
     var baru = butir(a, berkas, "&Baru\tCtrl+N")
     var buka = butir(a, berkas, "B&uka...\tCtrl+O")
     var simpan = butir(a, berkas, "&Simpan\tCtrl+S")
+    var simpan_sebagai = butir(a, berkas, "Simpan Se&bagai...\tCtrl+Shift+S")
     gui.menu_pemisah(a, berkas)
     var keluar = butir(a, berkas, "&Keluar")
-    var bangun = tegas gui.menu(a, bar, "Ba&ngun")
-    var kompilasi = butir(a, bangun, "&Kompilasi\tF8")
-    var jalankan = butir(a, bangun, "&Jalankan\tF5")
+    var bangun = tegas gui.menu(a, bar, "&Jalankan")
+    var kompilasi = butir(a, bangun, "&Bangun\tCtrl+Shift+B")
+    var jalankan = butir(a, bangun, "&Jalankan\tCtrl+F5")
+    var bantuan = tegas gui.menu(a, bar, "Ban&tuan")
+    var tentang = butir(a, bantuan, "&Tentang")
     var editor = tegas gui.editor(a, j, 10, 10, 760, 340)
     var keluaran = tegas gui.area_teks(a, j, "", 10, 360, 760, 130)
     var papan = tegas gui.papan_status(a, j, 1)
@@ -63,9 +68,11 @@ ekspor fungsi susun(a: gui.Aplikasi): Tampilan
         baru: baru,
         buka: buka,
         simpan: simpan,
+        simpan_sebagai: simpan_sebagai,
         keluar: keluar,
         kompilasi: kompilasi,
         jalankan: jalankan,
+        tentang: tentang,
     )
     atur(a, t)
     kembalikan t

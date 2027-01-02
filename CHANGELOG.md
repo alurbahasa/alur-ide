@@ -4,6 +4,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ## [Unreleased]
 
+### Added
+
+- Menu Simpan Sebagai dan Bantuan > Tentang.
+
+### Changed
+
+- Menu dan pintasan mengikuti VS Code: Bangun Ctrl+Shift+B, Jalankan Ctrl+F5.
+
 ### Fixed
 
 - Kode keluar menyebut asalnya (kompilasi atau program), tidak lagi terbaca sebagai program selesai.
