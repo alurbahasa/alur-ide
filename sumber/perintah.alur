@@ -141,7 +141,7 @@ ekspor fungsi simpan(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan): boolan
 selesai
 
 # Dipotong pada batas karakter UTF-8.
-fungsi tampil_keluaran(a: gui.Aplikasi, t: tata.Tampilan, isi: teks, kode: bulat)
+fungsi tampil_keluaran(a: gui.Aplikasi, t: tata.Tampilan, isi: teks, asal: teks, kode: bulat)
     var n = panjang(isi)
     jika n > maks_keluaran maka
         n = maks_keluaran
@@ -155,7 +155,9 @@ fungsi tampil_keluaran(a: gui.Aplikasi, t: tata.Tampilan, isi: teks, kode: bulat
     lainnya
         pb.tambah(&p, "(keluaran bukan UTF-8)")
     selesai
-    pb.tambah(&p, "\nKode keluar: ")
+    pb.tambah(&p, "\n")
+    pb.tambah(&p, asal)
+    pb.tambah(&p, ", kode keluar: ")
     pb.tambah_bulat(&p, kode)
     var _ok = gui.teks_atur(a, t.keluaran, pb.hasil(p))
     pb.lepas(p)
@@ -182,7 +184,7 @@ fungsi bangun(a: gui.Aplikasi, t: tata.Tampilan, sumber: teks, program: teks): b
     jika km.kompilasi(sumber, program) galat e maka
         galat_kompilasi(a, t, e)
     lainnya h
-        tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
+        tampil_keluaran(a, t, tk.lihat(h.keluaran), "Kompilasi", h.kode)
         ok = h.kode == 0
         tk.lepas(h.keluaran)
         jika ok maka
@@ -218,7 +220,7 @@ ekspor fungsi detak(a: gui.Aplikasi, t: tata.Tampilan, l: *Latar)
         galat_tampil(a, t, "Proses gagal dijalankan.")
         status(a, t, "Gagal.")
     lainnya h
-        tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
+        tampil_keluaran(a, t, tk.lihat(h.keluaran), "Program", h.kode)
         tk.lepas(h.keluaran)
         status(a, t, "Selesai.")
     selesai
