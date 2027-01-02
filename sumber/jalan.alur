@@ -1,0 +1,119 @@
+# M8: jalankan program di utas latar.
+impor opsi ambil Opsi
+impor proses sebagai pr
+impor teks sebagai tk
+impor utas
+
+ekspor jenis GalatJalan
+    GagalJalan
+selesai
+
+# Milik utas latar sampai `tuntas` benar; `tuntas` hanya diakses di bawah `kunci`.
+ekspor rekaman Tugas
+    program: tk.TeksMilik
+    keluaran: tk.TeksMilik
+    kode: bulat
+    gagal: boolan
+    tuntas: boolan
+    kunci: utas.Kunci
+selesai
+
+ekspor rekaman Jalan
+    tugas: *Tugas
+    anak: Opsi<utas.Utas>
+    sibuk: boolan
+selesai
+
+ekspor fungsi baru(): Jalan
+    kembalikan Jalan(tugas: alokasi<Tugas>(1), anak: Opsi.Tidak, sibuk: salah)
+selesai
+
+# Saat `sibuk`, memori tetap milik utas latar sampai proses keluar.
+ekspor fungsi lepas(j: Jalan)
+    jika j.sibuk == salah maka
+        bebaskan(j.tugas, 1)
+    selesai
+selesai
+
+fungsi kerja(p: *byte)
+    var t = penunjuk_ke<Tugas>(p)
+    var mem = alokasi<teks>(1)
+    var a = irisan(mem, 1)
+    jika pr.jalankan_tangkap_gabung(tk.lihat(t.program), a[0:0]) galat _ maka
+        t.gagal = benar
+    lainnya h
+        t.kode = h.kode
+        t.keluaran = h.keluaran
+    selesai
+    bebaskan(mem, 1)
+    utas.kunci_ambil(t.kunci)
+    t.tuntas = benar
+    utas.kunci_lepas(t.kunci)
+selesai
+
+# Dilarang dipanggil saat `sibuk`.
+ekspor fungsi mulai(j: *Jalan, program: teks): boolan!GalatJalan
+    var t = j.tugas
+    jika utas.kunci_buat() galat _ maka
+        kembalikan GalatJalan.GagalJalan
+    lainnya k
+        t.kunci = k
+    selesai
+    t.program = tk.salin_teks(program)
+    t.keluaran = tk.salin_teks("")
+    t.kode = 0
+    t.gagal = salah
+    t.tuntas = salah
+    jika utas.utas_buat(kerja, penunjuk_ke<byte>(t)) galat _ maka
+        tk.lepas(t.keluaran)
+        tk.lepas(t.program)
+        utas.kunci_tutup(t.kunci)
+        kembalikan GalatJalan.GagalJalan
+    lainnya u
+        j.anak = Opsi.Ada(u)
+        j.sibuk = benar
+    selesai
+    kembalikan benar
+selesai
+
+ekspor fungsi tuntas(j: *Jalan): boolan
+    jika j.sibuk == salah maka
+        kembalikan salah
+    selesai
+    var t = j.tugas
+    utas.kunci_ambil(t.kunci)
+    var hasil = t.tuntas
+    utas.kunci_lepas(t.kunci)
+    kembalikan hasil
+selesai
+
+# Menunggu utas selesai; `keluaran` hasil milik pemanggil.
+ekspor fungsi ambil(j: *Jalan): pr.HasilProses!GalatJalan
+    var ditunggu = salah
+    cocokkan j.anak
+        kasus Opsi.Ada(u) maka
+            jika utas.utas_tunggu(u) galat _ maka
+                ditunggu = salah
+            lainnya v
+                ditunggu = v
+            selesai
+        kasus Opsi.Tidak maka
+            ditunggu = salah
+    selesai
+    j.anak = Opsi.Tidak
+    j.sibuk = salah
+    jika ditunggu == salah maka
+        kembalikan GalatJalan.GagalJalan
+    selesai
+    var t = j.tugas
+    utas.kunci_tutup(t.kunci)
+    var gagal = t.gagal
+    var kode = t.kode
+    var keluaran = t.keluaran
+    tk.lepas(t.program)
+    jika gagal maka
+        tk.lepas(keluaran)
+        kembalikan GalatJalan.GagalJalan
+    selesai
+    kembalikan pr.HasilProses(kode: kode, keluaran: keluaran, puncak_memori: 0)
+selesai

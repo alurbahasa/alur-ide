@@ -136,11 +136,3 @@ ekspor fungsi kompilasi(sumber: teks, keluaran: teks): pr.HasilProses!GalatKompi
             kembalikan GalatKompilasi.TanpaAlur
     selesai
 selesai
-
-ekspor fungsi jalankan(jalur_hasil: teks): pr.HasilProses!GalatKompilasi
-    var mem = alokasi<teks>(1)
-    var a = irisan(mem, 1)
-    var h = coba tangkap(jalur_hasil, a[0:0])
-    bebaskan(mem, 1)
-    kembalikan h
-selesai

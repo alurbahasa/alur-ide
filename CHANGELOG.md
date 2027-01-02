@@ -9,6 +9,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - Unduhan Windows siap pakai di halaman Release.
 - Kompilasi dan Jalankan mengenali proyek dan membangun `utama.alur` ke folder `bangun`.
 
+### Fixed
+
+- Jendela tetap tanggap selama program dijalankan.
+
 ## [0.1.0-rc.1] - 2027-01-02
 
 ### Added

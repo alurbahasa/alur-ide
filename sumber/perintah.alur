@@ -6,6 +6,7 @@ impor opsi
 impor teks sebagai tk
 impor teks.pembangun sebagai pb
 impor dokumen
+impor jalan
 impor keadaan sebagai kd
 impor kompilasi sebagai km
 impor tata
@@ -14,6 +15,21 @@ tetap judul = "Alur IDE"
 tetap saringan = "Alur|*.alur|Semua|*.*"
 # 512 KiB.
 tetap maks_keluaran = 524288
+# Selang periksa program berjalan, milidetik.
+tetap selang = 100
+
+ekspor rekaman Latar
+    jalan: jalan.Jalan
+    pewaktu: pr.Objek
+selesai
+
+ekspor fungsi latar_baru(): Latar
+    kembalikan Latar(jalan: jalan.baru(), pewaktu: 0)
+selesai
+
+ekspor fungsi latar_lepas(l: Latar)
+    jalan.lepas(l.jalan)
+selesai
 
 fungsi status(a: gui.Aplikasi, t: tata.Tampilan, isi: teks)
     var _ok = gui.papan_status_teks(a, t.papan, 1, isi)
@@ -178,10 +194,29 @@ fungsi bangun(a: gui.Aplikasi, t: tata.Tampilan, sumber: teks, program: teks): b
     kembalikan ok
 selesai
 
-fungsi luncurkan(a: gui.Aplikasi, t: tata.Tampilan, program: teks)
-    status(a, t, "Menjalankan...")
-    jika km.jalankan(program) galat e maka
-        galat_kompilasi(a, t, e)
+fungsi luncurkan(a: gui.Aplikasi, t: tata.Tampilan, l: *Latar, program: teks)
+    jika gui.pewaktu(a, t.jendela, selang) galat _ maka
+        galat_tampil(a, t, "Pewaktu gagal dibuat.")
+    lainnya p
+        jika jalan.mulai(&l.jalan, program) galat _ maka
+            gui.pewaktu_henti(a, p)
+            galat_tampil(a, t, "Proses gagal dijalankan.")
+        lainnya _
+            l.pewaktu = p
+            status(a, t, "Menjalankan...")
+        selesai
+    selesai
+selesai
+
+# Dipanggil tiap detak pewaktu.
+ekspor fungsi detak(a: gui.Aplikasi, t: tata.Tampilan, l: *Latar)
+    jika jalan.tuntas(&l.jalan) == salah maka
+        kembalikan
+    selesai
+    gui.pewaktu_henti(a, l.pewaktu)
+    jika jalan.ambil(&l.jalan) galat _ maka
+        galat_tampil(a, t, "Proses gagal dijalankan.")
+        status(a, t, "Gagal.")
     lainnya h
         tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
         tk.lepas(h.keluaran)
@@ -189,7 +224,17 @@ fungsi luncurkan(a: gui.Aplikasi, t: tata.Tampilan, program: teks)
     selesai
 selesai
 
-ekspor fungsi kompilasi(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, lalu_jalankan: boolan)
+ekspor fungsi kompilasi(
+    a: gui.Aplikasi,
+    t: tata.Tampilan,
+    k: *kd.Keadaan,
+    l: *Latar,
+    lalu_jalankan: boolan,
+)
+    jika l.jalan.sibuk maka
+        galat_tampil(a, t, "Program masih berjalan; tutup lebih dulu.")
+        kembalikan
+    selesai
     jika simpan(a, t, k) == salah maka
         kembalikan
     selesai
@@ -197,7 +242,7 @@ ekspor fungsi kompilasi(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, lalu_
         galat_kompilasi(a, t, e)
     lainnya s
         jika bangun(a, t, tk.lihat(s.sumber), tk.lihat(s.keluaran)) dan lalu_jalankan maka
-            luncurkan(a, t, tk.lihat(s.keluaran))
+            luncurkan(a, t, l, tk.lihat(s.keluaran))
         selesai
         km.lepas(s)
     selesai
@@ -209,7 +254,7 @@ ekspor fungsi tutup(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan)
     selesai
 selesai
 
-ekspor fungsi pilih(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, sumber: pr.Objek)
+ekspor fungsi pilih(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, l: *Latar, sumber: pr.Objek)
     var s = bulat(sumber)
     jika s == bulat(t.baru) maka
         baru(a, t, k)
@@ -221,10 +266,10 @@ ekspor fungsi pilih(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, sumber: p
         var _ok = simpan(a, t, k)
     selesai
     jika s == bulat(t.kompilasi) maka
-        kompilasi(a, t, k, salah)
+        kompilasi(a, t, k, l, salah)
     selesai
     jika s == bulat(t.jalankan) maka
-        kompilasi(a, t, k, benar)
+        kompilasi(a, t, k, l, benar)
     selesai
     jika s == bulat(t.keluar) maka
         tutup(a, t, k)

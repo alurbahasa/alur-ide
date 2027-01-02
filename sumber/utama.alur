@@ -1,6 +1,7 @@
 # M6: lingkaran peristiwa.
 impor gui.gui sebagai gui
 impor gui.peristiwa sebagai pr
+impor jalan
 impor keadaan sebagai kd
 impor perintah
 impor tata
@@ -9,12 +10,15 @@ fungsi utama()
     var a = tegas gui.baru()
     var t = tata.susun(a)
     var k = kd.baru()
+    var l = perintah.latar_baru()
     gui.tampilkan(a, t.jendela)
     selama gui.aktif(a, t.jendela) lakukan
         var p = gui.tunggu(a)
         cocokkan p.jenis_peristiwa
             kasus pr.JenisPeristiwa.MenuDipilih maka
-                perintah.pilih(a, t, &k, p.sumber)
+                perintah.pilih(a, t, &k, &l, p.sumber)
+            kasus pr.JenisPeristiwa.Detak maka
+                perintah.detak(a, t, &l)
             kasus pr.JenisPeristiwa.UkuranBerubah maka
                 tata.atur(a, t)
             kasus pr.JenisPeristiwa.Ditutup maka
@@ -23,6 +27,7 @@ fungsi utama()
                 lanjut
         selesai
     selesai
+    perintah.latar_lepas(l)
     kd.lepas(&k)
     gui.lepas(a)
 selesai

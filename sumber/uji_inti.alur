@@ -2,6 +2,7 @@
 impor berkas
 impor teks sebagai tk
 impor dokumen
+impor jalan
 impor keadaan sebagai kd
 impor kompilasi sebagai km
 
@@ -101,6 +102,23 @@ fungsi siapkan_proyek(): boolan
     kembalikan ok dan buat("bangun/uji_proyek/utama.alur", "fungsi utama()\nselesai\n")
 selesai
 
+fungsi jalan_latar(program: teks): boolan
+    var j = jalan.baru()
+    var ok = salah
+    jika jalan.mulai(&j, program) galat _ maka
+        ok = salah
+    lainnya _
+        jika jalan.ambil(&j) galat _ maka
+            ok = salah
+        lainnya h
+            ok = h.kode == 0 dan j.sibuk == salah
+            tk.lepas(h.keluaran)
+        selesai
+    selesai
+    jalan.lepas(j)
+    kembalikan ok
+selesai
+
 # Bangun lalu jalankan proyek nyata dari berkas lain di dalamnya.
 fungsi proyek_jalan(): boolan
     var ok = salah
@@ -114,12 +132,7 @@ fungsi proyek_jalan(): boolan
             tk.lepas(h.keluaran)
         selesai
         jika ok maka
-            jika km.jalankan(tk.lihat(s.keluaran)) galat _ maka
-                ok = salah
-            lainnya h
-                ok = h.kode == 0
-                tk.lepas(h.keluaran)
-            selesai
+            ok = jalan_latar(tk.lihat(s.keluaran))
         selesai
         km.lepas(s)
     selesai
