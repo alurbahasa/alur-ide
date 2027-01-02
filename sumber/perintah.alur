@@ -153,15 +153,17 @@ fungsi galat_kompilasi(a: gui.Aplikasi, t: tata.Tampilan, e: km.GalatKompilasi)
             galat_tampil(a, t, "Hanya berkas .alur yang dapat dikompilasi.")
         kasus km.GalatKompilasi.GagalJalan maka
             galat_tampil(a, t, "Proses gagal dijalankan.")
+        kasus km.GalatKompilasi.GagalFolder maka
+            galat_tampil(a, t, "Gagal membuat folder bangun.")
     selesai
     status(a, t, "Gagal.")
 selesai
 
 # Simpan lalu bangun; `benar` bila program siap.
-fungsi bangun(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, program: teks): boolan
+fungsi bangun(a: gui.Aplikasi, t: tata.Tampilan, sumber: teks, program: teks): boolan
     status(a, t, "Mengompilasi...")
     var ok = salah
-    jika km.kompilasi(tk.lihat(k.jalur), program) galat e maka
+    jika km.kompilasi(sumber, program) galat e maka
         galat_kompilasi(a, t, e)
     lainnya h
         tampil_keluaran(a, t, tk.lihat(h.keluaran), h.kode)
@@ -191,13 +193,13 @@ ekspor fungsi kompilasi(a: gui.Aplikasi, t: tata.Tampilan, k: *kd.Keadaan, lalu_
     jika simpan(a, t, k) == salah maka
         kembalikan
     selesai
-    jika km.jalur_program(tk.lihat(k.jalur)) galat e maka
+    jika km.sasaran(tk.lihat(k.jalur)) galat e maka
         galat_kompilasi(a, t, e)
-    lainnya program
-        jika bangun(a, t, k, tk.lihat(program)) dan lalu_jalankan maka
-            luncurkan(a, t, tk.lihat(program))
+    lainnya s
+        jika bangun(a, t, tk.lihat(s.sumber), tk.lihat(s.keluaran)) dan lalu_jalankan maka
+            luncurkan(a, t, tk.lihat(s.keluaran))
         selesai
-        tk.lepas(program)
+        km.lepas(s)
     selesai
 selesai
 

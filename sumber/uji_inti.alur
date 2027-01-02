@@ -65,6 +65,78 @@ fungsi galat_tertangkap(): boolan
     kembalikan ok
 selesai
 
+fungsi buat(jalur: teks, isi: teks): boolan
+    var ok = salah
+    jika dokumen.tulis(jalur, isi) galat _ maka
+        ok = salah
+    lainnya v
+        ok = v
+    selesai
+    kembalikan ok
+selesai
+
+fungsi sasaran_cocok(aktif: teks, sumber: teks, keluaran: teks): boolan
+    var ok = salah
+    jika km.sasaran(aktif) galat _ maka
+        ok = salah
+    lainnya s
+        ok = tk.banding(tk.lihat(s.sumber), sumber) == 0 dan tk.banding(
+            tk.lihat(s.keluaran),
+            keluaran,
+        ) == 0
+        km.lepas(s)
+    selesai
+    kembalikan ok
+selesai
+
+# Folder boleh sudah ada dari uji sebelumnya.
+fungsi siapkan_proyek(): boolan
+    jika berkas.buat_folder("bangun/uji_proyek") galat _ maka
+    lainnya _
+    selesai
+    var ok = buat(
+        "bangun/uji_proyek/alur.paket",
+        "edisi_manifes = 1\n\n[paket]\nnama = \"uji\"\nversi = \"0.1.0\"\n",
+    )
+    kembalikan ok dan buat("bangun/uji_proyek/utama.alur", "fungsi utama()\nselesai\n")
+selesai
+
+# Bangun lalu jalankan proyek nyata dari berkas lain di dalamnya.
+fungsi proyek_jalan(): boolan
+    var ok = salah
+    jika km.sasaran("bangun/uji_proyek/lain.alur") galat _ maka
+        ok = salah
+    lainnya s
+        jika km.kompilasi(tk.lihat(s.sumber), tk.lihat(s.keluaran)) galat _ maka
+            ok = salah
+        lainnya h
+            ok = h.kode == 0
+            tk.lepas(h.keluaran)
+        selesai
+        jika ok maka
+            jika km.jalankan(tk.lihat(s.keluaran)) galat _ maka
+                ok = salah
+            lainnya h
+                ok = h.kode == 0
+                tk.lepas(h.keluaran)
+            selesai
+        selesai
+        km.lepas(s)
+    selesai
+    kembalikan ok
+selesai
+
+uji "kompilasi: proyek"
+    pastikan(siapkan_proyek(), "siapkan")
+    pastikan(sasaran_cocok(
+        "bangun/uji_proyek/sub/a.alur",
+        "bangun/uji_proyek/utama.alur",
+        "bangun/uji_proyek/bangun/utama.exe",
+    ), "proyek")
+    pastikan(sasaran_cocok("bangun/a.alur", "bangun/a.alur", "bangun/a.exe"), "tunggal")
+    pastikan(proyek_jalan(), "bangun dan jalankan")
+selesai
+
 uji "kompilasi: galat tertangkap"
     pastikan(galat_tertangkap(), "stderr")
 selesai

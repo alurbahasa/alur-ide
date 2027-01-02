@@ -1,4 +1,5 @@
 # M3: cari dan panggil `alur`.
+impor berkas
 impor proses sebagai pr
 impor jalur sebagai jl
 impor opsi
@@ -10,6 +11,13 @@ ekspor jenis GalatKompilasi
     TanpaAlur
     BukanSumber
     GagalJalan
+    GagalFolder
+selesai
+
+# Sumber yang dibangun dan program hasilnya.
+ekspor rekaman Sasaran
+    sumber: tk.TeksMilik
+    keluaran: tk.TeksMilik
 selesai
 
 # Jalur program hasil; milik pemanggil.
@@ -24,6 +32,77 @@ ekspor fungsi jalur_program(sumber: teks): tk.TeksMilik!GalatKompilasi
     var hasil = pb.ke_teks(p)
     pb.lepas(p)
     kembalikan hasil
+selesai
+
+fungsi gabung(basis: teks, rel: teks): tk.TeksMilik!GalatKompilasi
+    jika jl.gabung(basis, rel) galat _ maka
+        kembalikan GalatKompilasi.BukanSumber
+    lainnya hasil
+        kembalikan hasil
+    selesai
+selesai
+
+fungsi ada_di(folder: teks, nama: teks): boolan
+    var ketemu = salah
+    jika gabung(folder, nama) galat _ maka
+        ketemu = salah
+    lainnya p
+        jika berkas.info(tk.lihat(p)) galat _ maka
+            ketemu = salah
+        lainnya _
+            ketemu = benar
+        selesai
+        tk.lepas(p)
+    selesai
+    kembalikan ketemu
+selesai
+
+# P1: leluhur terdekat; kosong = tanpa proyek.
+fungsi akar_proyek(berkas_aktif: teks): teks
+    var folder = jl.induk(berkas_aktif)
+    var cari = benar
+    selama cari lakukan
+        jika ada_di(folder, "alur.paket") dan ada_di(folder, "utama.alur") maka
+            kembalikan folder
+        selesai
+        var atas = jl.induk(folder)
+        cari = atas != folder
+        folder = atas
+    selesai
+    kembalikan ""
+selesai
+
+fungsi buat_bila_belum(folder: teks): boolan!GalatKompilasi
+    jika berkas.info(folder) galat _ maka
+        jika berkas.buat_folder(folder) galat _ maka
+            kembalikan GalatKompilasi.GagalFolder
+        lainnya _
+        selesai
+    lainnya _
+    selesai
+    kembalikan benar
+selesai
+
+# P2, P3: proyek membangun `utama.alur` ke `bangun/`; milik pemanggil.
+ekspor fungsi sasaran(berkas_aktif: teks): Sasaran!GalatKompilasi
+    var akar = akar_proyek(berkas_aktif)
+    jika panjang(akar) == 0 maka
+        var hasil = coba jalur_program(berkas_aktif)
+        kembalikan Sasaran(sumber: tk.salin_teks(berkas_aktif), keluaran: hasil)
+    selesai
+    var folder = coba gabung(akar, "bangun")
+    var _ada = coba buat_bila_belum(tk.lihat(folder))
+    var semu = coba gabung(tk.lihat(folder), "utama.alur")
+    var hasil = coba jalur_program(tk.lihat(semu))
+    var sumber = coba gabung(akar, "utama.alur")
+    tk.lepas(semu)
+    tk.lepas(folder)
+    kembalikan Sasaran(sumber: sumber, keluaran: hasil)
+selesai
+
+ekspor fungsi lepas(s: Sasaran)
+    tk.lepas(s.sumber)
+    tk.lepas(s.keluaran)
 selesai
 
 fungsi tangkap(perintah: teks, argumen: []teks): pr.HasilProses!GalatKompilasi
